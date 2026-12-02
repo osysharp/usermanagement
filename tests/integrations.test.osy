@@ -460,3 +460,60 @@ void an_integration_added_with_no_role_is_recorded_and_listed_as_holding_none() 
     Assert.True(given.HoldsRole);
   }
 }
+
+principal Mo => User.Single(u => u.Email == "mo@desk.test");
+
+/// When an integration's key was last used is for whoever looks after the people, and for whoever the app names for that
+/// integration — here its owner, and a team lead of the customer it works in. Anybody else reads its name, not its key
+/// use (PLATFORM-937, Osysharp.Identity's floor).
+[Test(Team)]
+void an_integrations_key_use_is_read_by_its_owner_and_its_customers_lead_and_nobody_else() {
+  TwoCustomers();
+  var feedKey = AcmeFeedKey();
+  var acme = CustomerNamed("Acme");
+  var ownedKey = "";
+  runas (Sam) {
+    var zapier = AddIntegration("Zapier", AppRole.Agent, owner: Ada, reason: "Tickets from the web form");
+    ownedKey = IssueApiKey(zapier, "Web form").Key;
+    GrantInOrganization(acme, Mo, AppRole.TeamLead, "leads Acme");
+  }
+  Assert.Contains("@integrations.invalid", Caller(ownedKey));
+  Assert.Contains("@integrations.invalid", Caller(feedKey));
+  runas (Sam) {
+    Assert.NotNull(Integration.Single(i => i.DisplayName == "Zapier").ApiKeyUsedAt);
+    Assert.NotNull(Integration.Single(i => i.DisplayName == "Acme feed").ApiKeyUsedAt);
+  }
+  // Ada answers for Zapier: she reads its key use — and not the Acme feed's, whose customer she has no part in.
+  runas (Ada) {
+    Assert.NotNull(Integration.Single(i => i.DisplayName == "Zapier").ApiKeyUsedAt);
+    Assert.Equal("Acme feed", Integration.Single(i => i.DisplayName == "Acme feed").DisplayName);
+    Assert.Null(Integration.Single(i => i.DisplayName == "Acme feed").ApiKeyUsedAt);
+  }
+  // Mo leads Acme: he reads the Acme feed's key use — and not Zapier's, which somebody else answers for.
+  runas (Mo) {
+    Assert.NotNull(Integration.Single(i => i.DisplayName == "Acme feed").ApiKeyUsedAt);
+    Assert.Equal("Zapier", Integration.Single(i => i.DisplayName == "Zapier").DisplayName);
+    Assert.Null(Integration.Single(i => i.DisplayName == "Zapier").ApiKeyUsedAt);
+  }
+}
+
+/// A lead whose place in the customer is suspended (`IsActive = false`, a directory keeps the row) leads it no more: the
+/// app's answer asks for an active membership on both sides, so the lead reads the feed's name and not its key use
+/// (PLATFORM-939 — the answer the security reference shows).
+[Test(Team)]
+void a_suspended_lead_reads_no_key_use_of_the_customers_integration() {
+  TwoCustomers();
+  var feedKey = AcmeFeedKey();
+  var acme = CustomerNamed("Acme");
+  runas (Sam) { GrantInOrganization(acme, Mo, AppRole.TeamLead, "leads Acme"); }
+  Assert.Contains("@integrations.invalid", Caller(feedKey));
+  runas (Mo) { Assert.NotNull(Integration.Single(i => i.DisplayName == "Acme feed").ApiKeyUsedAt); }
+  runas (Sam) {
+    Membership.Single(m => m.Organization.Name == "Acme" && m.Member.Email == "mo@desk.test").IsActive = false;
+    UnitOfWork.Commit();
+  }
+  runas (Mo) {
+    Assert.Equal("Acme feed", Integration.Single(i => i.DisplayName == "Acme feed").DisplayName);
+    Assert.Null(Integration.Single(i => i.DisplayName == "Acme feed").ApiKeyUsedAt);
+  }
+}

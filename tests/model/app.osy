@@ -26,6 +26,14 @@ entity RolePermission {
   security { allow read when IsAuthenticated; allow create, update, delete when IsAdmin; }
 }
 policy ManagesOrganizations => IsAdmin;
+// Who else reads when an integration last used its keys (Osysharp.Identity's `ReadsAccountActivityOf`): the person who answers
+// for it, and a team lead of a customer it works in — both memberships active, so a suspended lead reads no more than
+// anybody else. Everybody else reads the directory alone.
+policy ReadsAccountActivityOf(Guid account) =>
+  Integration.Any(i => i.Id == account && i.Owner == user)
+  || MembershipRole.Any(r => r.Membership.Member.Id == account && r.Membership.IsActive && MembershipRole.Any(l =>
+       l.Membership.Organization == r.Membership.Organization && l.Membership.Member == user && l.Membership.IsActive
+       && l.Role == AppRole.TeamLead));
 
 app.Accounts = new AccountsSetup { AppName = "People Desk", SignupOpen = false, SecondFactor = new AdminsUseCodes() };
 

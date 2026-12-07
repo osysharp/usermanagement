@@ -1,0 +1,54 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// The app-wide trail of who changed whose access, newest first — an auditor's page.
+/// A table: when, what, who it concerns, by whom and why — `take` at a time, with "Show more" under it, and never more
+/// than `AccessChange.TrailMost()`. A change a rule refused is marked "Refused", with the rule's reason under it; one that waited too
+/// long, "Expired", with why.
+/// In a test it is the region "Access trail": `Assert.Visible("Granted Lead", within: "Access trail")`.
+[Composable]
+public component AccessTrailList(int take = 50) {
+  List<AccessChange.TrailEvent> trail = [];
+  // How many are asked for; one more is read, which is how the table knows there are more to show.
+  int shown = take;
+  bool more = false;
+  bool loaded = false;
+  string problem = "";
+  string[] columns = ["When", "What", "Who it concerns", "By", "Why"];
+  string cols = "124px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr)";
+  // The most the page ever reads (`AccessChange.TrailMost()`), asked with the first read.
+  int most = 0;
+
+  on mount { Load(); }
+
+  action Load() {
+    problem = "";
+    try {
+      most = AccessChange.TrailMost();
+      var read = AccessChange.Trail(shown + 1);
+      more = read.Count > shown && shown < most;
+      trail = read.Take(shown).ToList();
+    } catch (Exception ex) { problem = ex.Message; }
+    loaded = true;
+  }
+  action ShowMore() { shown = Math.Min(shown + take, most); Load(); }
+
+  render {
+    Stack(gap: 3, w: "100%") {
+      RecordTable("Access trail", columns, cols, loaded: loaded, empty: trail.Count == 0, problem: problem, onRetry: Load) {
+        if (trail.Count == 0) {
+          Box(p: 5) { EmptyState("No changes yet", body: "Every change to somebody's access is listed here, with who made it and why."); }
+        }
+        foreach (var e in trail) {
+          RecordRow(columns, [e.At.ToString("d MMM yyyy HH:mm"), e.Change, e.Person, e.By, e.Reason], cols, strong: 1, actions: false,
+                    mark: e.Refused ? (e.Expired ? "Expired" : "Refused") : "", markTone: Tone.Danger, note: e.Refused ? e.Refusal : "", noteTone: Tone.Danger);
+        }
+      }
+      if (more) { Row { Button("Show more", onPress: ShowMore, size: Size.Sm, announceAs: "Show more access changes"); } }
+      else if (loaded && most > 0 && trail.Count >= most) {
+        Text($"Showing the newest {most} changes.", fontSize: FontSize.Caption, color: Colors.MetaText);
+      }
+    }
+  }
+}

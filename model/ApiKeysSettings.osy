@@ -1,0 +1,9 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// The API keys — issuing one, revoking one — as a settings page.
+[Route("/settings/api-keys")] [Layout(SettingsFrame)] [Authorize(ManagesPeople)] [Render(CSR)] [Title("API keys")]
+public component ApiKeysSettings() {
+  render { ApiKeyManager(); }
+}

@@ -14,10 +14,10 @@ The **user manager**: who is in the app, what each of them may do, and who chang
 ```osy
 // app.osy
 use Osysharp.Identity@0;
-use Osysharp.UserAccounts@2;
+use Osysharp.UserAccounts@3;
 use Osysharp.Organizations@0;
 use Osysharp.Invitations@2;
-use Osysharp.UserManagement@0;
+use Osysharp.UserManagement@1;
 ```
 
 ```osy
@@ -50,7 +50,7 @@ partial entity RoleGrant { security { allow read when ManagesPeople; } }
 Then put `PeopleManager()` on a page only managers reach (it is a `[Composable]`; it brings the invite form and the
 waiting invitations with it).
 
-Who is offered the invite is `MayInvite`, which the manager asks the SERVER once (`MayInvitePeople()`) — so it may read
+Who is offered the invite is `MayInvite`, which the manager asks the SERVER once (`PeopleDirectory.MayInvitePeople()`) — so it may read
 any table, e.g. a role's permissions kept as rows:
 `policy MayInvite => RoleGrant.Any(g => g.Member == user && RolePermission.Any(p => p.Role == g.Role && p.Permission == Permission.Invite));`.
 Write `PeopleManager()` — not `PeopleManager(canInvite: MayInvite)`, which hands the policy to a control and so allows
@@ -78,9 +78,9 @@ The pages are drawn with the Ui kit's theme tokens only, so they take your theme
 density: `Space { Step = "0.2rem"; }` with `Length { ControlSm = "28px"; ControlMd = "32px"; }` tightens every page in
 the app, these included.
 
-From code: `GrantRole(p, AppRole.Lead, "covering December")`, `RevokeRole`, `Deactivate(p, "left")`, `Reactivate`,
-`ResetSecondFactor(p, "lost phone — confirmed by a call")`, `SignOutEverywhere(p)`, `AddToOrganization(org, p)`,
-`GrantInOrganization(org, p, AppRole.Lead)`; reads `PeopleList(search)`, `PersonDetailOf(id)`, `AccessTrail()`.
+From code: `AccessChange.GrantRole(p, AppRole.Lead, "covering December")`, `AccessChange.RevokeRole`, `AccessChange.Deactivate(p, "left")`, `AccessChange.Reactivate`,
+`AccessChange.ResetSecondFactor(p, "lost phone — confirmed by a call")`, `AccessChange.SignOutEverywhere(p)`, `AccessChange.EnrolInOrganization(org, p)`,
+`AccessChange.GrantInOrganization(org, p, AppRole.Lead)`; reads `PeopleDirectory.Rows(search)`, `PeopleDirectory.PersonDetailOf(id)`, `AccessChange.Trail()`.
 
 ## API keys
 
@@ -90,14 +90,14 @@ with a copy button, and only its hash is kept on the person's account (two at a 
 gap). Under the heading *Keys in use* a table says, for each key, its name, how it ends, whom it acts as, who issued
 it and when, and when it was last used, with Revoke at the end of the row. Revoking one, or
 deactivating its holder, refuses it from the next request. Issuing and revoking are access changes like any other,
-on the trail with who did it and why. From code: `IssueApiKey(p, "Nightly export").Key`, `RevokeApiKey(key)`.
+on the trail with who did it and why. From code: `ApiKey.Issue(p, "Nightly export").Key`, `key.Revoke()`.
 
 **A key for some tool sets.** On an app with a tool server (`app.McpServer`), the issue form lists, under *What it
 reaches*, the tool sets and catalogs a key may be issued for here, a checkbox each. Tick some and the key reaches only
 those, over MCP and on the REST API (the list then names them: "Nightly export · tools: planner"); tick none and it
-reaches everything its holder may. The list is `KeyToolSets()` (the platform's `Security.ApiKeyToolSets()`): under the
+reaches everything its holder may. The list is `ApiKey.ToolSets()` (the platform's `Security.ApiKeyToolSets()`): under the
 organization's cap on what a key may carry (`mcp.toolSets`) only the cap's names are offered, and an app with no tool
-server shows no list. From code: `IssueApiKey(p, "Nightly export", "", "planner,releases")` — a comma list, "" for every
+server shows no list. From code: `ApiKey.Issue(p, "Nightly export", "", "planner,releases")` — a comma list, "" for every
 set. The cap is asked at the mint itself: a key it forbids — none ticked under a cap of names or under `scoped`, a name
 outside it, anything under a rule that cannot be read — is refused before any key exists, and the form shows the
 organization's sentence (the one the platform's own key endpoint answers with), so nothing is issued.
@@ -116,28 +116,28 @@ recorded as its own ("Zapier added a note"), so the trail never blames a person 
 A people manager adds one on the same page — a name and what it may do — and is shown its first key once. It is listed
 with its role, its owner and how many keys it holds; **Switch off** deactivates it, and every key it holds is refused
 from the next request. Adding one is an access change on the trail, like any other. From code:
-`AddIntegration("Zapier", AppRole.Agent)` then `IssueApiKey(zapier, "Web form").Key`.
+`Integration.Register("Zapier", AppRole.Agent)` then `ApiKey.Issue(zapier, "Web form").Key`.
 
 An integration can also work for **one organisation** only — an agent key for one customer, one team, one product.
-`AddIntegration("Acme feed", AppRole.Agent, organization: acme)` gives it the role inside Acme and no role across the
+`Integration.Register("Acme feed", AppRole.Agent, organization: acme)` gives it the role inside Acme and no role across the
 app, so its key reads what Acme's members read and nothing of any other organisation. A role is given only where the
 app says it is held (`RoleChoice.HeldIn`): an app-wide role is refused inside an organisation, and an organisation's
 role is refused without one. The trail reads *Added the integration “Acme feed” as Agent at Acme*.
 
-An integration can be added **holding no role**: `AddIntegration("Relay")`. It is the account, its owner and the record
+An integration can be added **holding no role**: `Integration.Register("Relay")`. It is the account, its owner and the record
 of its creation, and nothing else — its key is accepted and can do nothing that needs a role. This is for an app whose
 own rules give a role only through the app's own function: add the integration with no role, then give it one by that
 function. The pages say *Holds no role* until then, and a people manager who may gives it one from its drawer on the
 people page. The trail reads *Added the integration “Relay” with no role, owned by Sam*.
 
 An app that lists keys and integrations on a page of its own draws one record a row: `ApiKeyRow(line, onRevoke)` over
-`ApiKeyLines(now)` and `IntegrationRow(line, onSwitchOff, onReassign)` over `IntegrationLines()`, each in a
+`ApiKey.Lines(now)` and `IntegrationRow(line, onSwitchOff, onReassign)` over `Integration.Lines()`, each in a
 `Stack(role: UiRole.List)`. The kit's own page lists them in tables (`RecordTable`, `RecordRow`), which is what a new
 page should use.
 
 An integration outlives the person who answers for it. When they leave and their account is deactivated, the program
 keeps working, and its row says **Owner deactivated**. **Reassign** gives it to somebody who is here, with a reason, as
-an access change on the trail like any other. From code: `ReassignIntegration(zapier, sam, "Ari left the team")`.
+an access change on the trail like any other. From code: `zapier.Reassign(sam, "Ari left the team")`.
 
 | Its owner has left | Given to somebody who is here |
 |---|---|
@@ -164,7 +164,7 @@ the reason, and nothing changes:
   and each ended session is told an administrator changed the account's access — not that its password changed.
 
 A change is made when it is asked for, or not at all. One its run could not apply within **24 hours** of being asked for
-(`AccessChangeWaitsAtMost()`) — a run that failed and is retried, or one that ended without applying it — is **expired**
+(`AccessChange.WaitsAtMost()`) — a run that failed and is retried, or one that ended without applying it — is **expired**
 (`AccessChangeState.Expired`) instead, with the reason, and nothing changes: when its run comes to it at last, the age is
 the first thing it checks, and an hourly sweep (`AccessChangeExpiry`) starts the run again of every change still waiting
 after its day, so none is left waiting. The age is measured from `At`, which the platform writes when the change is
@@ -188,9 +188,9 @@ using Osysharp.Mail;
 [Test(Team)]
 void a_manager_grants_and_revokes_an_offered_role_and_each_change_is_recorded() {
   var mo = Person("mo@desk.test");
-  runas (Sam) { GrantRole(mo, AppRole.Lead, "Covering the queue in December"); }
+  runas (Sam) { AccessChange.GrantRole(mo, AppRole.Lead, "Covering the queue in December"); }
   runas (Mo) { Assert.True(RoleGrant.Any(g => g.Member == Mo && g.Role == AppRole.Lead)); }
-  runas (Sam) { RevokeRole(mo, AppRole.Lead); }
+  runas (Sam) { AccessChange.RevokeRole(mo, AppRole.Lead); }
   runas (Mo) { Assert.False(RoleGrant.Any(g => g.Member == Mo && g.Role == AppRole.Lead)); }
   runas (Sam) {
     var trail = AccessChange.Where(c => c.Person == mo).OrderBy(c => c.At).ToList();
@@ -232,8 +232,8 @@ using Osysharp.UserManagement;
 [Test(Team)]
 void a_key_acts_as_the_person_it_was_issued_to_and_a_revoked_key_is_refused_at_once() {
   var ada = Person("ada@desk.test");
-  IssuedApiKey issued = new IssuedApiKey();
-  runas (Sam) { issued = IssueApiKey(ada, "Nightly export"); }
+  ApiKey.Issued issued = new ApiKey.Issued();
+  runas (Sam) { issued = ApiKey.Issue(ada, "Nightly export"); }
   Assert.StartsWith("pk_", issued.Key);
   // The key is Ada — not Sam, who issued it.
   Assert.Contains("ada@desk.test", Me(issued.Key));
@@ -244,7 +244,7 @@ void a_key_acts_as_the_person_it_was_issued_to_and_a_revoked_key_is_refused_at_o
     Assert.Equal("…" + issued.Key.Substring(issued.Key.Length - 4), k.Ending);
     // Its use is recorded, to the minute.
     Assert.NotNull(User.Single(u => u.Email == "ada@desk.test").ApiKeyUsedAt);
-    RevokeApiKey(k, "Export moved to the warehouse");
+    k.Revoke("Export moved to the warehouse");
   }
   // Refused at the very next request.
   Assert.Equal("HTTP 401", Me(issued.Key));
@@ -253,7 +253,7 @@ void a_key_acts_as_the_person_it_was_issued_to_and_a_revoked_key_is_refused_at_o
     Assert.Equal(AccessChangeKind.ApiKeyIssued, trail[0].Kind);
     Assert.Equal(AccessChangeKind.ApiKeyRevoked, trail[1].Kind);
     Assert.Equal("Export moved to the warehouse", trail[1].Reason);
-    Assert.Contains("Revoked the API key “Nightly export”", AccessTrail()[0].What);
+    Assert.Contains("Revoked the API key “Nightly export”", AccessChange.Trail()[0].What);
   }
 }
 ```

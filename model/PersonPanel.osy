@@ -1,0 +1,181 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.Ui;
+
+/// One person in full, for a people manager — and every change to their access, each with its reason.
+[Composable]
+public component PersonPanel(PersonDetail d, Action onChanged, Action onClose) {
+  string problem = "";
+  string done = "";
+  RoleOffer? giving = null;
+  // The role being taken away, by the name the app gives it — "" while none is.
+  string removing = "";
+  // Whether "Add role" is open: every role the app offers, the held ones marked.
+  bool adding = false;
+  string reason = "";
+  string asking = "";
+
+  action Reload() { onChanged(); }
+  action Ask(string what) { asking = what; reason = ""; problem = ""; }
+  action AskRemove(string role) { removing = role; Ask("revoke"); }
+  action StopAsking() { asking = ""; removing = ""; }
+  action ToggleAdding() { adding = !adding; }
+  action Run(string what) {
+    problem = "";
+    done = "";
+    try {
+      var p = Principal.Single(x => x.Id == d.Id);
+      if (what == "grant" && giving != null && giving.Role != null) { AccessChange.GrantRole(p, giving.Role.Value, reason); done = $"{d.Name} is now {giving.Label}."; giving = null; }
+      if (what == "revoke") {
+        foreach (var held in d.Roles) {
+          if (held.Organization == "" && held.Removable && held.Label == removing && held.Role != null) {
+            AccessChange.RevokeRole(p, held.Role.Value, reason);
+            done = $"{held.Label} was taken from {d.Name}.";
+          }
+        }
+        removing = "";
+      }
+      if (what == "deactivate") { AccessChange.Deactivate(p, reason); done = $"{d.Name} can no longer sign in, and was signed out everywhere."; }
+      if (what == "reactivate") { AccessChange.Reactivate(p, reason); done = $"{d.Name} can sign in again."; }
+      if (what == "reset") { AccessChange.ResetSecondFactor(p, reason); done = $"Two-step sign-in was reset for {d.Name}; they set it up again when they next sign in."; }
+      if (what == "signout") { AccessChange.SignOutEverywhere(p, reason); done = $"{d.Name} was signed out everywhere."; }
+      asking = "";
+      reason = "";
+      Reload();
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Give(RoleOffer c) { giving = c; Run("grant"); }
+
+  /// The app roles of theirs a manager may take away — the ones the danger area lists.
+  List<HeldRole> Removable() { return d.Roles.Where(r => r.Organization == "" && r.Removable).ToList(); }
+  /// What deactivating does, in one line — for a person, and for a program, which has keys and no sessions.
+  string DeactivateWords() {
+    return d.IsIntegration ? "Every key it holds is refused from its next request. What it did stays recorded under its name."
+                           : "They cannot sign in, and every session they have ends. Their work stays theirs.";
+  }
+
+  render {
+    Stack(gap: Space.DrawerGap, px: Space.DrawerX, py: Space.DrawerY, label: d.Name) {
+      Row(gap: 3, align: Align.Start) {
+        Avatar(PeopleDirectory.PersonInitials(d.Name), size: Size.Md);
+        Stack(gap: 1, grow: 1, minW: "0") {
+          Text(d.Name, fontFamily: Font.DrawerFace, fontSize: FontSize.DrawerTitle, fontWeight: FontWeight.Semibold,
+               wordBreak: WordBreak.BreakWord);
+          Text(d.Email, fontSize: FontSize.Label, color: Colors.DetailText, wordBreak: WordBreak.BreakAll);
+          Row(gap: 2, wrap: Wrapping.Wrap, pt: 1) {
+            Badge(d.Active ? "Active" : "Deactivated", tone: d.Active ? Tone.Success : Tone.Ghost);
+            // An integration's address reaches nobody, so there is nothing to prove.
+            if (d.IsIntegration) { Badge("Integration", tone: Tone.Ghost); }
+            else { Badge(d.Verified ? "Address proven" : "Address not proven", tone: d.Verified ? Tone.Ghost : Tone.Warning); }
+            if (d.SecondFactorOn) { Badge("Two-step on", tone: Tone.Ghost); }
+            else if (d.SecondFactorRequired) { Badge("Two-step required, not set up", tone: Tone.Warning); }
+          }
+        }
+        IconButton(label: "Close", onPress: onClose, tone: Tone.Ghost, shortcut: "Escape") { Icon(Icons.Close); }
+      }
+      if (done != "") { Alert(done, tone: Tone.Success); }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+
+      Stack(gap: 2, label: "Roles") {
+        Row(gap: 2, align: Align.Center) {
+          Text("Roles", fontWeight: FontWeight.Semibold, grow: 1);
+          if (d.Offered.Count > 0) {
+            Button(adding ? "Done" : "Add role", onPress: ToggleAdding, size: Size.Sm,
+                   announceAs: adding ? "Done adding roles" : "Add role");
+          }
+        }
+        if (d.Roles.Count == 0) {
+          Text(d.IsIntegration ? "Holds no role — its keys are accepted, and it can do nothing that needs one."
+                               : "No roles — they can sign in, and do nothing that needs one.",
+               color: Colors.TextMuted, fontSize: FontSize.Caption);
+        }
+        if (d.Roles.Count > 0) {
+          Row(gap: 1, wrap: Wrapping.Wrap, label: "Roles held") {
+            foreach (var r in d.Roles) { Badge(r.Organization != "" ? r.Label + " at " + r.Organization : r.Label, tone: PeopleDirectory.RoleTone(r.Label)); }
+          }
+        }
+        // EVERY role the app offers, so what can be given is in view at once: the held ones say so, the rest are added
+        // here. Whether the app's own rules let THIS manager give one is the server's to say — it refuses with the reason.
+        if (adding) {
+          Stack(gap: 0, borderW: 1, border: Colors.ControlBorder, rounded: Radius.Md, overflow: Overflow.Hidden,
+                role: UiRole.List, label: "Add role") {
+            foreach (var o in d.Offered) { RoleOfferRow(o, () => Give(o), () => AskRemove(o.Label)); }
+          }
+        }
+      }
+
+      Stack(gap: 2, label: "Signing in") {
+        Text("Signing in", fontWeight: FontWeight.Semibold);
+        Text(d.IsIntegration ? "An integration never signs in — it acts through its API keys."
+             : d.LastSignIn == null ? "Has never signed in." : "Last signed in " + d.LastSignIn.Value.ToString("d MMM yyyy, HH:mm") + ".",
+             fontSize: FontSize.Caption, color: Colors.TextMuted);
+        if (!d.IsIntegration) {
+          Text(d.SignedIn == 0 ? "Not signed in anywhere right now." : d.SignedIn == 1 ? "Signed in on 1 browser or device right now." : $"Signed in on {d.SignedIn} browsers or devices right now.",
+               fontSize: FontSize.Caption, color: Colors.TextMuted);
+        }
+        if (d.SignedIn > 0 || (d.SignsInWithPassword && d.SecondFactorOn) || !d.Active) {
+          Row(gap: 2, wrap: Wrapping.Wrap) {
+            if (d.SignedIn > 0) { Button("Sign out everywhere", onPress: () => Ask("signout"), size: Size.Sm); }
+            if (d.SignsInWithPassword && d.SecondFactorOn) { Button("Reset two-step sign-in", onPress: () => Ask("reset"), size: Size.Sm); }
+            if (!d.Active) { Button("Reactivate", onPress: () => Ask("reactivate"), size: Size.Sm); }
+          }
+        }
+      }
+
+      Stack(gap: 2, label: "History") {
+        Text("History", fontWeight: FontWeight.Semibold);
+        if (d.History.Count == 0) { Text("No changes to their access yet.", color: Colors.TextMuted, fontSize: FontSize.Caption); }
+        foreach (var e in d.History) {
+          Stack(gap: 0, py: 1, borderBW: 1, border: Colors.RowLine) {
+            Row(gap: 2, align: Align.Center) {
+              Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap, grow: 1, minW: "0") {
+                Text(e.What, fontSize: FontSize.Label, fontWeight: FontWeight.Medium, wordBreak: WordBreak.BreakWord);
+                if (e.Refused) { Badge(e.Expired ? "Expired" : "Refused", tone: Tone.Danger); }
+              }
+              Text(e.At.ToString("d MMM HH:mm"), fontFamily: Font.Mono, fontSize: FontSize.Caption, color: Colors.TextMuted, shrink: 0);
+            }
+            Text("by " + e.By + (e.Reason != "" ? " — “" + e.Reason + "”" : ""), fontSize: FontSize.Caption, color: Colors.TextMuted,
+                 wordBreak: WordBreak.BreakWord);
+            if (e.Refused && e.Refusal != "") { Text(e.Refusal, fontSize: FontSize.Caption, color: Colors.DangerInk, wordBreak: WordBreak.BreakWord); }
+          }
+        }
+      }
+
+      // What takes something away from them, in ONE place and one weight: each says what follows, and each asks first.
+      if (d.Active || Removable().Count > 0) {
+        DangerArea() {
+          foreach (var r in Removable()) {
+            DangerAction("Remove " + r.Label, "They lose what " + r.Label + " lets them do, at once.", () => AskRemove(r.Label));
+          }
+          if (d.Active) {
+            DangerAction("Deactivate", DeactivateWords(), () => Ask("deactivate"), announceAs: "Deactivate " + d.Name);
+          }
+        }
+      }
+    }
+    if (asking != "") {
+      Dialog(asking == "reset" ? "Reset two-step sign-in?" : asking == "deactivate" ? "Deactivate " + d.Name + "?"
+             : asking == "revoke" ? "Remove " + removing + " from " + d.Name + "?"
+             : asking == "reactivate" ? "Reactivate " + d.Name + "?" : "Sign " + d.Name + " out everywhere?",
+             onDismiss: StopAsking,
+             subtitle: asking == "reset" ? "Their authenticator app and recovery codes stop working; they set it up again at their next sign-in. Do this only when you are sure it is them asking."
+               : asking == "deactivate" ? DeactivateWords()
+               : asking == "revoke" ? "They lose what " + removing + " lets them do, at once. You can give it back."
+               : asking == "reactivate" ? "They can sign in again with the password they had."
+               : "Every session they have ends, on every device. They can sign in again.") {
+        Field(asking == "reset" ? "Why — who asked, and how you knew it was them" : "Why (recorded with the change)", value: reason,
+              placeholder: asking == "reset" ? "Lost phone; confirmed on a call from her desk number" : "");
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: StopAsking, tone: Tone.Ghost);
+          Button(asking == "reset" ? "Reset" : asking == "deactivate" ? "Deactivate" : asking == "revoke" ? "Remove role"
+                 : asking == "reactivate" ? "Reactivate" : "Sign out everywhere",
+                 onPress: () => Run(asking), tone: asking == "deactivate" || asking == "revoke" ? Tone.Danger : Tone.Primary);
+        }
+      }
+    }
+  }
+}

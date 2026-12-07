@@ -1,0 +1,13 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Identity;
+
+/// Who grants and revokes roles, deactivates accounts, resets a lost second factor and signs people out. Only the app
+/// knows, so the app DEFINES it (a missing definition is a compile error naming it):
+///   `policy ManagesPeople => RoleGrant.Any(g => g.Member == user && g.Role == AppRole.Admin);`
+/// need: managers give staff their roles and take them back — a staff roles screen, who can do what, user management
+/// need: deactivate an employee who left, reset a team member's two-step sign-in, sign a person out everywhere
+//  ⚑ Need lines are what `osy kits find` ranks by. Run 8 built a gym app with three staff roles and no screen to grant
+//    them: "roles gate the pages" was in its plan, "managers give staff their roles" was not, and this kit's summary
+//    said "user manager" — words its search never typed.
+policy ManagesPeople;

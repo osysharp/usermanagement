@@ -1,0 +1,207 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Identity;
+using Osysharp.Invitations;
+using Osysharp.Organizations;
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+
+/// Who the user manager lists — everybody with an account by default, but never a declared actor's (a workflow's run, an
+/// agent: the app's programs, left out by `Actor.PrincipalIds()` whatever `Listed` and `Hidden` say). Derive and override
+/// `Listed` to name fewer, READ
+/// by a query the database answers, so the people left out are never read at all:
+///
+///     public class TeamOnly : PeopleDirectory {
+///       public override List<Principal>? Listed() { return Principal.Where(p => p is Agent).ToList(); }
+///     }
+///     app.People = new PeopleSetup { …, Directory = new TeamOnly() };
+///
+/// `null` — the default — lists everybody, searched and taken a page at a time by the list itself.
+/// ⚑ A list of the people and not a test of each one: a helpdesk's customers sign in too, and a test asked of every
+///   principal read every customer on every open of the people page, to show the team.
+public class PeopleDirectory {
+  public virtual List<Principal>? Listed() { return null; }
+  /// Accounts the list never shows, by id — a few programs that have a page of their own (an app's machine accounts), left
+  /// out by the database while the list goes on searching and taking everybody else a page at a time. Derive and override:
+  ///     public override List<Guid> Hidden() { return Robot.Select(r => r.Account.Id).ToList(); }
+  public virtual List<Guid> Hidden() { return []; }
+
+  /// How many people the list shows at most — the first by name; a search narrows it.
+  public static int PeopleShown() { return 500; }
+
+  /// Whether the signed-in person may invite somebody — the app's `MayInvite`, answered on the SERVER, for the caller
+  /// alone. The people page asks it once, so the app's answer may read any table it likes (a role's permissions kept as
+  /// rows); a policy reflected onto a control could read only the caller's own rows. It only decides whether the invite
+  /// control is SHOWN: sending, revoking and resending are refused by the Invitations kit's rules whatever it said.
+  public static bool MayInvitePeople() { return MayInvite; }
+
+  /// Everybody the directory lists, or those whose name or address contains `search`, by name — with what each holds. The
+  /// first `PeopleShown()`; the roles and organisations are read for those people only.
+  public static List<PersonRow> Rows(string search = "", bool includeInactive = true) {
+    var q = search.Trim().ToLower();
+    var directory = App.Setting<PeopleSetup>().Directory;
+    var listed = directory.Listed();
+    var hidden = NotListed(directory);
+    var people = listed != null
+      ? listed.Where(p => !hidden.Contains(p.Id) && (includeInactive || p.IsActive) && (q == "" || p.Email.ToLower().Contains(q) || p.DisplayName.ToLower().Contains(q)))
+          .OrderBy(x => x.DisplayName).ThenBy(x => x.Email).Take(PeopleShown()).ToList()
+      : Everybody(q, includeInactive, hidden);
+    var ids = people.Select(p => p.Id).ToList();
+    var grants = GrantsOf(ids);
+    var memberships = MembershipsOf(ids);
+    List<PersonRow> rows = [];
+    foreach (var p in people) {
+      var roles = "";
+      foreach (var g in grants) {
+        if (g.Member.Id != p.Id) { continue; }
+        var label = RoleLabel(g.Role);
+        if (label == "") { continue; }
+        roles = roles == "" ? label : roles + ", " + label;
+      }
+      var orgs = "";
+      foreach (var m in memberships) {
+        if (m.Member.Id != p.Id) { continue; }
+        orgs = orgs == "" ? m.Organization.Name : orgs + ", " + m.Organization.Name;
+      }
+      var on = false;
+      if (p is User u) { on = u.SecondFactorOnAt != null || u.SmsSecondStep; }
+      rows.Add(new PersonRow {
+        Id = p.Id, Name = p.DisplayName != "" ? p.DisplayName : p.Email, Email = p.Email, Active = p.IsActive,
+        Verified = p.EmailVerifiedAt != null, SecondFactorOn = on, LastSignIn = p.LastLoginAt, Roles = roles, Organizations = orgs,
+      });
+    }
+    return rows;
+  }
+
+  /// The accounts the list never shows, by id: the directory's own `Hidden()`, and every declared actor's — a workflow's run, an
+  /// agent, this kit's `AccessChanger`, the app's own robots — which are the app's programs, not its people. Which accounts are
+  /// actors is the platform's answer (`Actor.PrincipalIds()`, the compiled catalogue the sign-in doors ask), never an address.
+  /// SECURITY-INVARIANT(an-actor-account-is-known-by-its-id).
+  internal static List<Guid> NotListed(PeopleDirectory directory) {
+    var left = Actor.PrincipalIds();
+    foreach (var id in directory.Hidden()) { left.Add(id); }
+    return left;
+  }
+
+  /// Everybody with an account whose name or address contains `q` ("" for all), by name — the first `PeopleShown()` — but
+  /// for the accounts `hidden` names, which the database leaves out.
+  internal static List<Principal> Everybody(string q, bool includeInactive, List<Guid> hidden) {
+    if (q == "") {
+      return includeInactive
+        ? Principal.Where(x => !hidden.Contains(x.Id)).OrderBy(x => x.DisplayName).ThenBy(x => x.Email).Take(PeopleShown()).ToList()
+        : Principal.Where(x => x.IsActive && !hidden.Contains(x.Id)).OrderBy(x => x.DisplayName).ThenBy(x => x.Email).Take(PeopleShown()).ToList();
+    }
+    return includeInactive
+      ? Principal.Where(x => !hidden.Contains(x.Id) && (x.Email.ToLower().Contains(q) || x.DisplayName.ToLower().Contains(q)))
+          .OrderBy(x => x.DisplayName).ThenBy(x => x.Email).Take(PeopleShown()).ToList()
+      : Principal.Where(x => x.IsActive && !hidden.Contains(x.Id) && (x.Email.ToLower().Contains(q) || x.DisplayName.ToLower().Contains(q)))
+          .OrderBy(x => x.DisplayName).ThenBy(x => x.Email).Take(PeopleShown()).ToList();
+  }
+
+  /// The app roles the people `ids` hold.
+  [SuppressWarning("cost-unbounded-read")]   // the roles of the people the list already took — PeopleShown() at most
+  internal static List<Osysharp.Identity.RoleGrant> GrantsOf(List<Guid> ids) {
+    if (ids.Count == 0) { return []; }
+    return Osysharp.Identity.RoleGrant.Where(g => ids.Contains(g.Member.Id)).ToList();
+  }
+
+  /// The organisations the people `ids` are active members of.
+  [SuppressWarning("cost-unbounded-read")]   // the memberships of the people the list already took — PeopleShown() at most
+  internal static List<Membership> MembershipsOf(List<Guid> ids) {
+    if (ids.Count == 0) { return []; }
+    return Membership.Where(m => m.IsActive && ids.Contains(m.Member.Id)).Include(m => m.Organization).ToList();
+  }
+
+  /// `id` in full, as a people manager reads them.
+  [SuppressWarning("cost-unbounded-read")]   // one person's roles, organisation roles and the invitations they accepted
+  public static PersonDetail PersonDetailOf(Guid id) {
+    var p = Principal.Single(x => x.Id == id);
+    var d = new PersonDetail {
+      Id = p.Id, Name = p.DisplayName != "" ? p.DisplayName : p.Email, Email = p.Email, Active = p.IsActive,
+      Verified = p.EmailVerifiedAt != null, LastSignIn = p.LastLoginAt, SignedIn = Security.SignedInElsewhere(p.Id),
+    };
+    if (p is User u) {
+      d.SecondFactorOn = u.SecondFactorOnAt != null || u.SmsSecondStep;
+      d.SecondFactorSince = u.SecondFactorOnAt;
+      d.SecondFactorRequired = App.Setting<AccountsSetup>().SecondFactor.Required(u);
+      d.SignsInWithPassword = true;
+    }
+    d.IsIntegration = p is Integration;
+    foreach (var g in Osysharp.Identity.RoleGrant.Where(x => x.Member == p).ToList()) {
+      var label = RoleLabel(g.Role);
+      if (label != "") { d.Roles.Add(new HeldRole { Role = g.Role, Label = label, Removable = IsOfferedRole(g.Role, RoleScope.App) }); }
+    }
+    foreach (var r in Osysharp.Organizations.MembershipRole.Where(x => x.Membership.Member == p && x.Membership.IsActive).Include(x => x.Membership.Organization).ToList()) {
+      var label = RoleLabel(r.Role);
+      d.Roles.Add(new HeldRole { Role = r.Role, Label = label != "" ? label : "Member",
+                                 Organization = r.Membership.Organization.Name, OrganizationId = r.Membership.Organization.Id });
+    }
+    foreach (var o in OfferedRoles(RoleScope.App)) {
+      if (o.Role == null) { continue; }
+      var held = false;
+      foreach (var h in d.Roles) { if (h.Organization == "" && h.Role != null && h.Role.Value == o.Role.Value) { held = true; } }
+      if (!held) { d.Grantable.Add(o); }
+      d.Offered.Add(new RoleOffer { Role = o.Role, Label = o.Label, Description = o.Description, Held = held });
+    }
+    foreach (var c in AccessChange.Where(x => x.Person == p).Include(x => x.By).OrderByDescending(x => x.At).Take(50).ToList()) {
+      d.History.Add(new AccessChange.TrailEvent { Id = c.Id, At = c.At, What = c.Describe(), Change = c.Describe(), Person = d.Name,
+                                      By = c.By.DisplayName != "" ? c.By.DisplayName : c.By.Email, Reason = c.Reason,
+                                      Refused = c.State == AccessChangeState.Refused || c.State == AccessChangeState.Expired,
+                                      Expired = c.State == AccessChangeState.Expired, Refusal = c.Refusal ?? "" });
+    }
+    foreach (var i in Invitation.Where(x => x.AcceptedBy == p).Include(x => x.InvitedBy).ToList()) {
+      d.History.Add(new AccessChange.TrailEvent { Id = i.Id, At = i.AcceptedAt ?? i.CreatedAt, What = "Joined by an invitation to " + InvitedInto(i)
+        + (i.Role != null && RoleLabel(i.Role.Value) != "" ? " as " + RoleLabel(i.Role.Value) : ""),
+        By = i.InvitedBy.DisplayName, Reason = "" });
+    }
+    d.History = d.History.OrderByDescending(e => e.At).ToList();
+    return d;
+  }
+
+  /// The roles the accounts `ids` hold inside an organisation they are an active member of, with the organisation.
+  [SuppressWarning("cost-unbounded-read")]   // the organisation roles of the integrations the list already took — 200 at most
+  internal static List<Osysharp.Organizations.MembershipRole> OrganizationRolesOf(List<Guid> ids) {
+    if (ids.Count == 0) { return []; }
+    return Osysharp.Organizations.MembershipRole.Where(x => ids.Contains(x.Membership.Member.Id) && x.Membership.IsActive)
+      .Include(x => x.Membership.Organization).Include(x => x.Membership.Member).ToList();
+  }
+
+  /// A person's roles, one per chip.
+  internal static List<string> RolesOf(PersonRow p) {
+    List<string> roles = [];
+    if (p.Roles == "") { return roles; }
+    foreach (var r in p.Roles.Split(", ")) { roles.Add(r); }
+    return roles;
+  }
+
+  /// The chip colour for a role: the accent for the role that runs the app, quiet for the rest. Read off the WORD the app
+  /// gives its roles, so an app whose top role is "Owner" reads the same.
+  internal static Tone RoleTone(string role) => role == "Admin" || role == "Owner" ? Tone.Primary : Tone.Default;
+
+  /// Two letters for an avatar — the first of the first and last names.
+  internal static string PersonInitials(string name) {
+    var parts = name.Trim().Split(" ");
+    if (parts.Length == 0 || parts[0] == "") { return "?"; }
+    var first = parts[0].Substring(0, 1).ToUpper();
+    return parts.Length > 1 && parts[parts.Length - 1] != "" ? first + parts[parts.Length - 1].Substring(0, 1).ToUpper() : first;
+  }
+
+  /// When somebody last signed in, in words: "Today, 09:12", "Yesterday", "3 days ago", "12 Mar" — and "Never".
+  public static string SignedInWhen(DateTime? at, DateTime now) {
+    if (at == null) { return "Never"; }
+    var days = (now.Date - at.Value.Date).TotalDays;
+    if (days < 1.0) { return "Today, " + at.Value.ToString("HH:mm"); }
+    if (days < 2.0) { return "Yesterday"; }
+    if (days < 7.0) { return Convert.ToInt(Math.Floor(days)) + " days ago"; }
+    return at.Value.ToString("d MMM");
+  }
+
+  /// A record's values paired with their columns' headings — the one at `strong` is what the record is called.
+  internal static List<RecordCell> RecordCellsOf(string[] columns, string[] values, int strong = 0) {
+    List<RecordCell> cells = [];
+    for (var i = 0; i < values.Length; i++) {
+      cells.Add(new RecordCell { Heading = i < columns.Length ? columns[i] : "", Text = values[i], First = i == strong });
+    }
+    return cells;
+  }
+}

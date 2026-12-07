@@ -1,0 +1,19 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+// The table the kit's pages list records in — keys, integrations, access changes. Columns under their headings on a
+// wide screen; on a phone each record is a block, its values under its name with their headings beside them. Its
+// lines, grounds and type are the Ui kit's tokens (`Colors.RowLine`, `Colors.MetaText`, `FontSize.Label`), so it wears
+// an app's look as the Ui kit's own `SettingsTable` does.
+//
+// ⚑ ONE READ FILLS IT, AND IT SAYS WHERE THE READ STANDS: rows' places while it is in flight (`loaded: false`), the
+//   reason and a way to ask again when it failed (`problem`, `onRetry`), and — from the page — an `EmptyState` when it
+//   answered nothing.
+
+/// One value of a record, with the heading of the column it sits under.
+class RecordCell {
+  public string Heading = "";
+  public string Text = "";
+  public bool First = false;
+}

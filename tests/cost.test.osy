@@ -9,24 +9,24 @@ using Osysharp.UserManagement;
 [Test(Team)]
 void the_integrations_page_reads_the_same_however_many_integrations_there_are() {
   runas (Sam) {
-    var first = AddIntegration("Program 1", AppRole.Agent, reason: "A test");
-    IssueApiKey(first, "Key 1");
+    var first = Integration.Register("Program 1", AppRole.Agent, reason: "A test");
+    ApiKey.Issue(first, "Key 1");
   }
   var one = 0;
   runas (Sam) {
     var mark = Cost.Mark();
-    IntegrationLines();
+    Integration.Lines();
     one = Cost.StatementsSince(mark);
   }
   runas (Sam) {
     for (var i = 2; i <= 6; i++) {
-      var made = AddIntegration("Program " + i, AppRole.Agent, reason: "A test");
-      IssueApiKey(made, "Key " + i);
+      var made = Integration.Register("Program " + i, AppRole.Agent, reason: "A test");
+      ApiKey.Issue(made, "Key " + i);
     }
   }
   runas (Sam) {
     var mark = Cost.Mark();
-    var lines = IntegrationLines();
+    var lines = Integration.Lines();
     var six = Cost.StatementsSince(mark);
     Log.Information("IntegrationLines: " + one + " statements with one integration, " + six + " with six");
     Assert.Equal(6, lines.Count);

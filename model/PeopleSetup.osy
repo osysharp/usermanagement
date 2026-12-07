@@ -1,0 +1,18 @@
+namespace Osysharp.UserManagement;
+
+/// How the user manager behaves in this app — `app.People = new PeopleSetup { … }`.
+[AppSetting("People")]
+public class PeopleSetup {
+  /// A role the app must never be left without an ACTIVE holder of — its admin role, typically. Revoking it from, or
+  /// deactivating, its last active holder is refused.
+  public role? KeepOneOf = null;
+  /// Whether every change needs a reason written down. Resetting a second factor always does. An organisation's policy
+  /// may require it for every app it runs.
+  [OrgPolicy(OrgPolicyMode.Lock, Name = "Reason required to change a person's account")] public bool ReasonRequired = false;
+  /// Who the people list shows — everybody by default; derive and override to show only the team (a helpdesk's
+  /// customers sign in too, and are not who its admins look after here).
+  public PeopleDirectory Directory = new PeopleDirectory();
+  /// How a manager shows they are here, in person, for a change that needs it — an address change (`AccessChange.ChangeAddress`).
+  /// The kit's presence proof by default; derive and override to take it the app's own way.
+  public PeoplePresence Presence = new PeoplePresence();
+}

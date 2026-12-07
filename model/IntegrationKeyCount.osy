@@ -1,0 +1,7 @@
+namespace Osysharp.UserManagement;
+
+/// How many live keys one integration holds — a row of `Integration.Lines`' grouped count.
+public class IntegrationKeyCount {
+  public Guid Holder;
+  public int Count;
+}

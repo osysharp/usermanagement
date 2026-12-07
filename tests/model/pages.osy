@@ -28,10 +28,10 @@ component KeysPage() { render { ApiKeyManager(); } }
 /// `IntegrationRow`), and what its buttons were pressed for said under them.
 [Route("/people/keys/own")] [Authorize(ManagesPeople)] [Render(CSR)] [Title("Our keys")]
 component OwnKeysPage() {
-  List<ApiKeyLine> keys = [];
+  List<ApiKey.Line> keys = [];
   List<IntegrationLine> integrations = [];
   string pressed = "";
-  on mount { keys = ApiKeyLines(DateTime.UtcNow); integrations = IntegrationLines(); }
+  on mount { keys = ApiKey.Lines(DateTime.UtcNow); integrations = Integration.Lines(); }
   action Pressed(string what) { pressed = what; }
   render {
     Stack(p: 5, gap: 4) {

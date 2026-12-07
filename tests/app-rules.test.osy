@@ -85,16 +85,16 @@ string InvitationLinkTokenFor(string to) {
 [Test(RuledDesk)]
 void an_integration_is_never_given_a_role_the_apps_rule_keeps_for_people() {
   runas (Sam) {
-    var bot = AddIntegration("Export bot", AppRole.Agent, reason: "Nightly export");
+    var bot = Integration.Register("Export bot", AppRole.Agent, reason: "Nightly export");
     // Refused AT ONCE, to the manager who asked, in the app's own words — not a run that fails later.
-    var refusal = Assert.Throws(() => GrantRole(bot, AppRole.Auditor, "Reads the books"));
+    var refusal = Assert.Throws(() => AccessChange.GrantRole(bot, AppRole.Auditor, "Reads the books"));
     Assert.Contains("Auditor is a person's role — an integration is never given it.", refusal.Message);
     // …and the trail records the change as refused, with that reason.
     var refused = AccessChange.Single(c => c.Person == bot && c.Role == AppRole.Auditor);
     Assert.Equal(AccessChangeState.Refused, refused.State);
     Assert.Contains("an integration is never given it", refused.Refusal ?? "");
     // …and a person is given it by the same route.
-    GrantRole(Account("mo@desk.test"), AppRole.Auditor, "Joins the audit");
+    AccessChange.GrantRole(Account("mo@desk.test"), AppRole.Auditor, "Joins the audit");
   }
   Assert.Equal(1, Holders(AppRole.Auditor));
   runas (Sam) { Assert.True(RoleGrant.Any(g => g.Role == AppRole.Auditor && g.Member.Email == "mo@desk.test")); }
@@ -103,25 +103,25 @@ void an_integration_is_never_given_a_role_the_apps_rule_keeps_for_people() {
 [Test(RuledDesk)]
 void a_role_only_a_founder_hands_out_is_refused_to_a_manager_who_is_not_one() {
   // The rule asks who is giving the role — the manager who asked, not the run that applies it.
-  runas (Ari) { Assert.Throws(() => GrantRole(Account("mo@desk.test"), AppRole.Billing)); }
+  runas (Ari) { Assert.Throws(() => AccessChange.GrantRole(Account("mo@desk.test"), AppRole.Billing)); }
   Assert.Equal(0, Holders(AppRole.Billing));
-  runas (Sam) { GrantRole(Account("mo@desk.test"), AppRole.Billing); }
+  runas (Sam) { AccessChange.GrantRole(Account("mo@desk.test"), AppRole.Billing); }
   Assert.Equal(1, Holders(AppRole.Billing));
 }
 
 [Test(RuledDesk)]
 void a_role_the_app_says_is_never_taken_away_is_not_revoked() {
-  runas (Ari) { Assert.Throws(() => RevokeRole(Account("sam@desk.test"), AppRole.Founder)); }
+  runas (Ari) { Assert.Throws(() => AccessChange.RevokeRole(Account("sam@desk.test"), AppRole.Founder)); }
   Assert.Equal(1, Holders(AppRole.Founder));
   // …while a role the rule does not name is revoked as ever.
-  runas (Sam) { GrantRole(Account("mo@desk.test"), AppRole.Lead); RevokeRole(Account("mo@desk.test"), AppRole.Lead); }
+  runas (Sam) { AccessChange.GrantRole(Account("mo@desk.test"), AppRole.Lead); AccessChange.RevokeRole(Account("mo@desk.test"), AppRole.Lead); }
   Assert.Equal(0, Holders(AppRole.Lead));
 }
 
 [Test(RuledDesk)]
 void a_role_the_app_gives_nobody_is_refused_by_grant_role_and_nothing_is_recorded_as_applied() {
   runas (Sam) {
-    Assert.Throws(() => GrantRole(Account("mo@desk.test"), AppRole.Vault, "Needs the vault"));
+    Assert.Throws(() => AccessChange.GrantRole(Account("mo@desk.test"), AppRole.Vault, "Needs the vault"));
     Assert.Equal(0, AccessChange.Count(c => c.Role == AppRole.Vault && c.State == AccessChangeState.Applied));
   }
   Assert.Equal(0, Holders(AppRole.Vault));
@@ -132,11 +132,11 @@ void a_role_the_app_gives_nobody_is_refused_by_grant_role_and_nothing_is_recorde
 [Test(RuledDesk)]
 void an_integration_is_never_added_holding_a_role_the_apps_rule_keeps_for_people() {
   runas (Sam) {
-    var refusal = Assert.Throws(() => AddIntegration("Ledger bot", AppRole.Auditor, reason: "Reads the books"));
+    var refusal = Assert.Throws(() => Integration.Register("Ledger bot", AppRole.Auditor, reason: "Reads the books"));
     Assert.Contains("Auditor is a person's role", refusal.Message);
     Assert.Equal(0, Integration.Count(i => i.DisplayName == "Ledger bot"));
     // …and with a role the rule does not name, it is added.
-    AddIntegration("Ledger bot", AppRole.Agent);
+    Integration.Register("Ledger bot", AppRole.Agent);
   }
   Assert.Equal(0, Holders(AppRole.Auditor));
 }
@@ -145,10 +145,10 @@ void an_integration_is_never_added_holding_a_role_the_apps_rule_keeps_for_people
 void an_integration_added_to_an_organisation_is_never_given_a_role_the_apps_rule_keeps_for_people_there() {
   var team = BillingTeam();
   runas (Sam) {
-    var refusal = Assert.Throws(() => AddIntegration("Team bot", AppRole.Auditor, reason: "Reads the team's books", organization: team));
+    var refusal = Assert.Throws(() => Integration.Register("Team bot", AppRole.Auditor, reason: "Reads the team's books", organization: team));
     Assert.Contains("Auditor is a person's role", refusal.Message);
     Assert.Equal(0, Integration.Count(i => i.DisplayName == "Team bot"));
-    AddIntegration("Team bot", AppRole.Agent, organization: team);
+    Integration.Register("Team bot", AppRole.Agent, organization: team);
   }
   Assert.Equal(0, HoldersInOrganizations(AppRole.Auditor));
   Assert.Equal(1, HoldersInOrganizations(AppRole.Agent));
@@ -159,16 +159,16 @@ void an_integration_added_to_an_organisation_is_never_given_a_role_the_apps_rule
 [Test(RuledDesk)]
 void a_manager_the_apps_rule_refuses_the_role_adds_the_integration_holding_none_and_the_rules_route_gives_it() {
   runas (Ari) {
-    Assert.Throws(() => AddIntegration("Bill bot", AppRole.Billing, reason: "Raises the invoices"));
+    Assert.Throws(() => Integration.Register("Bill bot", AppRole.Billing, reason: "Raises the invoices"));
     Assert.Equal(0, Integration.Count(i => i.DisplayName == "Bill bot"));
     var refused = AccessChange.Single(c => c.Kind == AccessChangeKind.IntegrationAdded);
     Assert.Equal(AccessChangeState.Refused, refused.State);
     Assert.Contains("This app's own rules refuse it", refused.Refusal ?? "");
-    var bot = AddIntegration("Bill bot", reason: "A founder gives it Billing");
+    var bot = Integration.Register("Bill bot", reason: "A founder gives it Billing");
     Assert.Equal(0, RoleGrant.Count(g => g.Member == bot));
   }
   Assert.Equal(0, Holders(AppRole.Billing));
-  runas (Sam) { GrantRole(Integration.Single(i => i.DisplayName == "Bill bot"), AppRole.Billing, "Raises the invoices"); }
+  runas (Sam) { AccessChange.GrantRole(Integration.Single(i => i.DisplayName == "Bill bot"), AppRole.Billing, "Raises the invoices"); }
   Assert.Equal(1, Holders(AppRole.Billing));
   runas (Sam) { Assert.True(RoleGrant.Any(g => g.Role == AppRole.Billing && g.Member.DisplayName == "Bill bot")); }
 }
@@ -180,9 +180,9 @@ void an_organisation_role_the_app_gives_nobody_is_refused_by_the_user_manager() 
   var team = BillingTeam();
   var mo = Account("mo@desk.test");
   runas (Sam) {
-    AddToOrganization(team, mo);
-    Assert.Throws(() => GrantInOrganization(team, mo, AppRole.Vault));
-    GrantInOrganization(team, mo, AppRole.Agent);
+    AccessChange.EnrolInOrganization(team, mo);
+    Assert.Throws(() => AccessChange.GrantInOrganization(team, mo, AppRole.Vault));
+    AccessChange.GrantInOrganization(team, mo, AppRole.Agent);
   }
   Assert.Equal(0, HoldersInOrganizations(AppRole.Vault));
   Assert.Equal(1, HoldersInOrganizations(AppRole.Agent));

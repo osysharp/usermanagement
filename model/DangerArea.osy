@@ -1,0 +1,15 @@
+namespace Osysharp.UserManagement;
+
+/// The quiet "danger" area at the foot of a record: the changes that take something away, each a row with what
+/// happens in one line and a button of ONE weight — none of them filled, none a link. Each asks before it runs.
+[Composable, Part]
+internal component DangerArea(string title = "Danger area") {
+  render {
+    Stack(gap: 0, borderW: 1, border: Colors.DangerTint, rounded: Radius.Lg, overflow: Overflow.Hidden, role: UiRole.Group, label: title) {
+      Row(px: 3, py: 2, bg: Colors.DangerTint) {
+        Text(title, fontSize: FontSize.Caption, fontWeight: FontWeight.Semibold, color: Colors.DangerInk);
+      }
+      Slot;
+    }
+  }
+}

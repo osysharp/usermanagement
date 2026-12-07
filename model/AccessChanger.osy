@@ -1,0 +1,25 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.Organizations;
+
+/// Who an access change's run writes as: what the change needs and nothing else — the questions below, which the kits
+/// it is built on ask, answered for it alone.
+[Actor]
+public class AccessChanger {
+  public static User Principal => new User { Email = "access-changer@actors.osyrin.invalid", DisplayName = "User manager" };
+}
+
+policy Osysharp.Identity.GrantsRoles += user == Actor.Of<AccessChanger>();
+policy Osysharp.Identity.RevokesRoles += user == Actor.Of<AccessChanger>();
+policy Osysharp.Identity.MakesAccounts += user == Actor.Of<AccessChanger>();
+policy Osysharp.Identity.DeactivatesAccounts += user == Actor.Of<AccessChanger>();
+policy Osysharp.Identity.KeepsApiKeys += user == Actor.Of<AccessChanger>();
+policy Osysharp.UserAccounts.DeactivatesAccounts += user == Actor.Of<AccessChanger>();
+policy Osysharp.UserAccounts.KeepsApiKeys += user == Actor.Of<AccessChanger>();
+policy ResetsSecondFactor += user == Actor.Of<AccessChanger>();
+policy SendsAppMail += user == Actor.Of<AccessChanger>();
+policy Osysharp.UserAccounts.AsksAddressChangesFor += user == Actor.Of<AccessChanger>();
+policy ManagesMemberships += user == Actor.Of<AccessChanger>();
+policy RemovesMemberships += user == Actor.Of<AccessChanger>();

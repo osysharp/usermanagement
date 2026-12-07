@@ -1,0 +1,17 @@
+namespace Osysharp.UserManagement;
+
+/// One integration as the page lists it.
+public class IntegrationLine {
+  public Guid Id;
+  public string Name = "";
+  public string Owner = "";
+  /// Whether the person who answers for it can still sign in — an integration whose owner left keeps working, and the
+  /// page says so, so a manager gives it to somebody who is here (`Integration.Reassign`).
+  public bool OwnerActive = true;
+  public string Roles = "";
+  /// Whether it holds any role at all, across the app or in an organisation — named by the app or not. False for one
+  /// added with no role and not yet given one: its keys are accepted and no rule that asks for a role admits it.
+  public bool HoldsRole = false;
+  public bool Active = true;
+  public int Keys = 0;
+}

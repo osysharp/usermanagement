@@ -1,0 +1,50 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Identity;
+
+/// The one row the hourly sweep runs on (`AccessChangeExpiry`) — made when the app loads (`Start`).
+public entity AccessChangeSweep {
+  AccessChangeSweepState State;
+  security {
+    allow read when ManagesPeople || user == Actor.Of<AccessChanger>();
+    allow create when user == Actor.Of<AccessChanger>();
+    deny update;
+    deny delete;
+  }
+
+  /// The sweep starts when the app loads — once, whatever the number of nodes or loads: a start hook runs on every one of
+  /// them, so it looks before it makes the row. The first sweep after a release reaches every change left waiting before it.
+  [OnStart(RunsAs = AccessChanger)]
+  internal static void Start() {
+    if (!AccessChangeSweep.Any()) { new AccessChangeSweep(); }
+  }
+
+  /// The sweep itself, as the access-change run's actor — what reads the waiting changes and starts their runs again.
+  [On(RunsAs = AccessChanger)]
+  internal static void ExpireOnTheHour(AccessChangeSweepDue e) { AccessChange.ExpireStale(); }
+}
+
+/// Every hour: every change that waited too long is expired (`AccessChangeSweepDue` → `AccessChange.ExpireStale`).
+public workflow AccessChangeExpiry {
+  Tracks    = AccessChangeSweep.State;
+  Autostart = true;
+  Initial   = Watching;
+  RunsAs    = AccessChanger;
+  ActsFor   = Nobody;
+
+  /// Stopping the sweep is a people manager's alone: a change that waited too long would otherwise be left waiting, unmarked.
+  [Authorize(u => ManagesPeople)]
+  event Stop();
+
+  state Watching {
+    subscribe Stop() as Stopping {
+      Finished {
+        Within = TimeSpan.FromDays(36500);
+        Remind Tick(After = TimeSpan.FromHours(1), ThenEvery = TimeSpan.FromHours(1)) { Raise(new AccessChangeSweepDue { At = DurableClock.UtcNow }); }
+        Unfinished { }
+      }
+    }
+    on Stopping() { goto Stopped; }
+  }
+  terminal cancel Stopped { }
+}

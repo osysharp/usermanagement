@@ -46,9 +46,9 @@ User Person(string email) {
 [Test(Team)]
 void a_manager_grants_and_revokes_an_offered_role_and_each_change_is_recorded() {
   var mo = Person("mo@desk.test");
-  runas (Sam) { GrantRole(mo, AppRole.Lead, "Covering the queue in December"); }
+  runas (Sam) { AccessChange.GrantRole(mo, AppRole.Lead, "Covering the queue in December"); }
   runas (Mo) { Assert.True(RoleGrant.Any(g => g.Member == Mo && g.Role == AppRole.Lead)); }
-  runas (Sam) { RevokeRole(mo, AppRole.Lead); }
+  runas (Sam) { AccessChange.RevokeRole(mo, AppRole.Lead); }
   runas (Mo) { Assert.False(RoleGrant.Any(g => g.Member == Mo && g.Role == AppRole.Lead)); }
   runas (Sam) {
     var trail = AccessChange.Where(c => c.Person == mo).OrderBy(c => c.At).ToList();
@@ -66,8 +66,8 @@ void a_manager_grants_and_revokes_an_offered_role_and_each_change_is_recorded() 
 [Test(Team)]
 void giving_a_role_already_held_records_the_change_and_keeps_one_grant() {
   var mo = Person("mo@desk.test");
-  runas (Sam) { GrantRole(mo, AppRole.Lead, "first"); }
-  runas (Sam) { GrantRole(mo, AppRole.Lead, "again"); }
+  runas (Sam) { AccessChange.GrantRole(mo, AppRole.Lead, "first"); }
+  runas (Sam) { AccessChange.GrantRole(mo, AppRole.Lead, "again"); }
   runas (Mo) { Assert.Equal(1, RoleGrant.Count(g => g.Member == Mo && g.Role == AppRole.Lead)); }
   runas (Sam) {
     Assert.Equal(2, AccessChange.Count(c => c.Person == mo && c.Kind == AccessChangeKind.RoleGranted && c.State == AccessChangeState.Applied));
@@ -77,8 +77,8 @@ void giving_a_role_already_held_records_the_change_and_keeps_one_grant() {
 [Test(Team)]
 void a_role_the_app_does_not_offer_is_never_handed_out() {
   var mo = Person("mo@desk.test");
-  runas (Sam) { Assert.Throws(() => GrantRole(mo, AppRole.Integration)); }
-  runas (Sam) { Assert.Throws(() => GrantRole(mo, AppRole.Authenticator)); }
+  runas (Sam) { Assert.Throws(() => AccessChange.GrantRole(mo, AppRole.Integration)); }
+  runas (Sam) { Assert.Throws(() => AccessChange.GrantRole(mo, AppRole.Authenticator)); }
   // The sign-in flow's role is refused by the record's floor too, however the record is made.
   runas (Sam) {
     Assert.Denied(() => new AccessChange { Person = mo, By = Sam, Kind = AccessChangeKind.RoleGranted, Role = AppRole.Authenticator });
@@ -99,9 +99,9 @@ void a_role_the_app_does_not_offer_is_never_handed_out() {
 [Test(Team)]
 void somebody_who_does_not_manage_people_changes_nobodys_access() {
   var mo = Person("mo@desk.test");
-  runas (Ada) { Assert.Denied(() => GrantRole(mo, AppRole.Admin)); }
-  runas (Ada) { Assert.Denied(() => Deactivate(mo)); }
-  runas (Ada) { Assert.Denied(() => GrantRole(Ada, AppRole.Admin)); }
+  runas (Ada) { Assert.Denied(() => AccessChange.GrantRole(mo, AppRole.Admin)); }
+  runas (Ada) { Assert.Denied(() => AccessChange.Deactivate(mo)); }
+  runas (Ada) { Assert.Denied(() => AccessChange.GrantRole(Ada, AppRole.Admin)); }
   runas (Mo) { Assert.False(RoleGrant.Any(g => g.Member == Mo)); }
 }
 
@@ -110,7 +110,7 @@ void a_change_names_who_made_it_and_is_never_edited_or_deleted() {
   var mo = Person("mo@desk.test");
   var ari = Person("ari@desk.test");
   runas (Sam) { Assert.Denied(() => new AccessChange { Person = mo, By = ari, Kind = AccessChangeKind.RoleGranted, Role = AppRole.Agent }); }
-  runas (Sam) { GrantRole(mo, AppRole.Agent, "first week"); }
+  runas (Sam) { AccessChange.GrantRole(mo, AppRole.Agent, "first week"); }
   runas (Sam) {
     var change = AccessChange.Single(c => c.Person == mo);
     Assert.Denied(() => { change.Reason = "nothing to see"; });
@@ -126,19 +126,19 @@ void deactivating_stops_sign_in_and_signs_the_person_out_everywhere_saying_why()
   var ticket = SignedIn("mo@desk.test", "correct-horse-4");
   Assert.Equal(200, Api.Get("/account", bearer: ticket).StatusCode);
   var mo = Person("mo@desk.test");
-  runas (Sam) { Deactivate(mo, "Left the company"); }
+  runas (Sam) { AccessChange.Deactivate(mo, "Left the company"); }
   var refused = Api.Get("/account", bearer: ticket);
   Assert.Equal(401, refused.StatusCode);
   Assert.Contains("looks after this app's people changed this account's access", refused.Body);
   Assert.Equal("", SignedIn("mo@desk.test", "correct-horse-4"));
-  runas (Sam) { Reactivate(mo, "Came back"); }
+  runas (Sam) { AccessChange.Reactivate(mo, "Came back"); }
   Assert.NotEqual("", SignedIn("mo@desk.test", "correct-horse-4"));
 }
 
 [Test(Team)]
 void a_manager_never_deactivates_themself() {
   var sam = Person("sam@desk.test");
-  runas (Sam) { Assert.Throws(() => Deactivate(sam)); }
+  runas (Sam) { Assert.Throws(() => AccessChange.Deactivate(sam)); }
   runas (Sam) { Assert.True(User.Single(u => u.Email == "sam@desk.test").IsActive); }
 }
 
@@ -146,9 +146,9 @@ void a_manager_never_deactivates_themself() {
 void the_app_is_never_left_without_an_active_admin() {
   var sam = Person("sam@desk.test");
   var ari = Person("ari@desk.test");
-  runas (Sam) { RevokeRole(ari, AppRole.Admin, "Moved to engineering"); }
+  runas (Sam) { AccessChange.RevokeRole(ari, AppRole.Admin, "Moved to engineering"); }
   // Sam is now the only admin: neither revoking it from them nor deactivating them is allowed.
-  runas (Sam) { Assert.Throws(() => RevokeRole(sam, AppRole.Admin)); }
+  runas (Sam) { Assert.Throws(() => AccessChange.RevokeRole(sam, AppRole.Admin)); }
   runas (Sam) { Assert.True(RoleGrant.Any(g => g.Member == Sam && g.Role == AppRole.Admin)); }
 }
 
@@ -162,8 +162,8 @@ void resetting_a_lost_second_factor_needs_a_reason_clears_it_signs_out_and_tells
     Assert.NotEqual("", step.Challenge);
   }
   var ada = Person("ada@desk.test");
-  runas (Sam) { Assert.Throws(() => ResetSecondFactor(ada, "  ")); }
-  runas (Sam) { ResetSecondFactor(ada, "Lost her phone; confirmed on a call from her desk number"); }
+  runas (Sam) { Assert.Throws(() => AccessChange.ResetSecondFactor(ada, "  ")); }
+  runas (Sam) { AccessChange.ResetSecondFactor(ada, "Lost her phone; confirmed on a call from her desk number"); }
   runas (Sam) {
     var after = User.Single(u => u.Email == "ada@desk.test");
     Assert.Null(after.SecondFactorOnAt);
@@ -183,7 +183,7 @@ void signing_somebody_out_everywhere_ends_every_session_they_have() {
   var phone = SignedIn("mo@desk.test", "correct-horse-4");
   var mo = Person("mo@desk.test");
   runas (Sam) { Assert.Equal(2, Security.SignedInElsewhere(mo.Id)); }
-  runas (Sam) { SignOutEverywhere(mo, "Laptop stolen"); }
+  runas (Sam) { AccessChange.SignOutEverywhere(mo, "Laptop stolen"); }
   Assert.Equal(401, Api.Get("/account", bearer: laptop).StatusCode);
   Assert.Equal(401, Api.Get("/account", bearer: phone).StatusCode);
   runas (Sam) { Assert.Equal(0, Security.SignedInElsewhere(mo.Id)); }
@@ -193,24 +193,24 @@ void signing_somebody_out_everywhere_ends_every_session_they_have() {
 void signing_out_everywhere_spends_presence() {
   var key = "";
   runas (AuthBootstrap) {
-    key = NewSecondFactorSetup("mo@desk.test").Key;
+    key = Accounts.NewSecondFactorSetup("mo@desk.test").Key;
     EnableSecondFactor("mo@desk.test", "correct-horse-4", key, Totp.Code(key));
   }
   var act = "deploy:move-1:version-1:approve";
   var proof = "";
   runas (Mo) {
-    proof = Osysharp.UserAccounts.ProvePresence(act, "", "", "correct-horse-4", Totp.Code(key, DateTime.UtcNow.AddSeconds(30)));
+    proof = Osysharp.UserAccounts.PresenceProof.Issue(act, "", "", "correct-horse-4", Totp.Code(key, DateTime.UtcNow.AddSeconds(30)));
   }
-  runas (Sam) { SignOutEverywhere(Person("mo@desk.test"), "Laptop stolen"); }
-  runas (Mo) { Assert.False(TakePresence(proof, act)); }
+  runas (Sam) { AccessChange.SignOutEverywhere(Person("mo@desk.test"), "Laptop stolen"); }
+  runas (Mo) { Assert.False(PresenceProof.Spend(proof, act)); }
 }
 
 [Test(Team)]
 void a_person_sees_what_was_done_to_their_own_access_and_nobody_elses() {
   var mo = Person("mo@desk.test");
   var ada = Person("ada@desk.test");
-  runas (Sam) { GrantRole(mo, AppRole.Agent); }
-  runas (Sam) { GrantRole(ada, AppRole.Lead); }
+  runas (Sam) { AccessChange.GrantRole(mo, AppRole.Agent); }
+  runas (Sam) { AccessChange.GrantRole(ada, AppRole.Lead); }
   runas (Mo) {
     Assert.Equal(1, AccessChange.Count());
     Assert.True(AccessChange.All(c => c.Person == Mo));
@@ -222,17 +222,17 @@ void organisation_access_is_changed_and_recorded_the_same_way() {
   var mo = Person("mo@desk.test");
   Team? billing = null;
   runas (Sam) { billing = Team.Single(t => t.Name == "Billing"); }
-  runas (Sam) { AddToOrganization(billing!, mo); }
-  runas (Sam) { GrantInOrganization(billing!, mo, AppRole.Lead); }
+  runas (Sam) { AccessChange.EnrolInOrganization(billing!, mo); }
+  runas (Sam) { AccessChange.GrantInOrganization(billing!, mo, AppRole.Lead); }
   runas (Sam) {
     Assert.True(HoldsIn(mo, billing!, AppRole.Lead));
     Assert.False(RoleGrant.Any(g => g.Member == mo && g.Role == AppRole.Lead));
     Assert.Equal(2, AccessChange.Count(c => c.Person == mo));
   }
-  runas (Sam) { RemoveFromOrganization(billing!, mo); }
+  runas (Sam) { AccessChange.TakeOutOfOrganization(billing!, mo); }
   runas (Sam) { Assert.False(Membership.Any(m => m.Member == mo)); }
   // A team Ada cannot read is refused before the call runs — as not found, which says nothing about whether it exists.
-  runas (Ada) { Assert.Throws<NotFoundException>(() => AddToOrganization(billing!, Ada)); }
+  runas (Ada) { Assert.Throws<NotFoundException>(() => AccessChange.EnrolInOrganization(billing!, Ada)); }
 }
 
 // ── A role is given where the app says it may be held (`RoleChoice.HeldIn`): a team-only role never across the app,
@@ -243,11 +243,11 @@ void a_role_held_only_inside_an_organisation_is_never_given_across_the_app() {
   Team? billing = null;
   runas (Sam) { billing = Team.Single(t => t.Name == "Billing"); }
   runas (Sam) {
-    var refused = Assert.Throws(() => GrantRole(mo, AppRole.TeamLead, "trying it app-wide"));
+    var refused = Assert.Throws(() => AccessChange.GrantRole(mo, AppRole.TeamLead, "trying it app-wide"));
     Assert.Contains("held only inside an organisation", refused.Message);
   }
-  runas (Sam) { AddToOrganization(billing!, mo); }
-  runas (Sam) { GrantInOrganization(billing!, mo, AppRole.TeamLead, "leads billing"); }
+  runas (Sam) { AccessChange.EnrolInOrganization(billing!, mo); }
+  runas (Sam) { AccessChange.GrantInOrganization(billing!, mo, AppRole.TeamLead, "leads billing"); }
   runas (Sam) {
     Assert.True(HoldsIn(mo, billing!, AppRole.TeamLead));
     Assert.False(RoleGrant.Any(g => g.Member == mo && g.Role == AppRole.TeamLead));

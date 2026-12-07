@@ -1,0 +1,23 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.UserAccounts;
+
+/// How a manager shows they are present for a change that needs a person and not only a session — moving somebody's
+/// sign-in address (`AccessChange.ChangeAddress`), which is how an account is taken over. By default the UserAccounts kit's presence:
+/// the manager proves it with a passkey, or their password and the current code of their authenticator app
+/// (`PasskeyCeremony.StartPresence`/`ProvePresence`, for the act `AccessChange.AddressChangeAct` names), and it is taken here, once. Derive and override
+/// `Require` to ask it another way — an app that asks more of a factor before it counts:
+///
+///     public class SettledPresence : PeoplePresence {
+///       public override void Require(string proof, string act) { RequireMyPresence(proof, act); }
+///     }
+///     app.People = new PeopleSetup { …, Presence = new SettledPresence() };
+public class PeoplePresence {
+  /// Refuse unless the signed-in manager proved presence for `act` and this takes the proof, once. Called as the manager,
+  /// before anything is recorded.
+  public virtual void Require(string proof, string act) {
+    if (!PresenceProof.Spend(proof, act)) {
+      throw new NotAuthorized("Confirm it's you first — with your passkey, or your password and the current code from your authenticator app.");
+    }
+  }
+}

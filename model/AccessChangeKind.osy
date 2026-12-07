@@ -1,0 +1,21 @@
+namespace Osysharp.UserManagement;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+/// What an access change does.
+public enum AccessChangeKind {
+  [Label("Role granted")] RoleGranted,
+  [Label("Role revoked")] RoleRevoked,
+  [Label("Deactivated")] Deactivated,
+  [Label("Reactivated")] Reactivated,
+  [Label("Two-step sign-in reset")] SecondFactorReset,
+  [Label("Signed out everywhere")] SignedOutEverywhere,
+  [Label("Added to an organisation")] JoinedOrganization,
+  [Label("Removed from an organisation")] LeftOrganization,
+  [Label("Organisation role granted")] OrganizationRoleGranted,
+  [Label("Organisation role revoked")] OrganizationRoleRevoked,
+  [Label("API key issued")] ApiKeyIssued,
+  [Label("API key revoked")] ApiKeyRevoked,
+  [Label("Integration added")] IntegrationAdded,
+  [Label("Integration reassigned")] IntegrationReassigned,
+  [Label("Address changed")] AddressChanged,
+}

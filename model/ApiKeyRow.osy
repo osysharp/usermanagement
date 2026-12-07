@@ -1,0 +1,28 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// One key as a list item: what it is for, whose it is, how it ends, who issued it, when it was last used — and Revoke
+/// (none when `onRevoke` is null: a revoked key). Put it in a `Stack(role: UiRole.List)`. For a table of them, use
+/// `RecordTable` and `RecordRow`.
+component ApiKeyRow(ApiKey.Line line, Action? onRevoke) {
+  render {
+    Row(gap: 3, align: Align.Start, py: 3, borderBW: 1, border: Colors.Border, role: UiRole.ListItem,
+        label: line.Name + " — " + line.Holder, opacity: line.Revoked ? 0.75 : 1) {
+      Box(pt: 1, decorative: true) {
+        if (line.Revoked) { Icon(Icons.Lock, size: 16, color: Colors.TextMuted); }
+        else { Icon(Icons.Lock, size: 16, color: Colors.TextSecondary); }
+      }
+      Stack(gap: 1, grow: 1, minW: "0") {
+        Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+          Text(line.Named, fontWeight: FontWeight.Medium);
+          Text(line.Ending, fontFamily: Font.Mono, fontSize: FontSize.Caption, color: Colors.TextMuted);
+          if (line.Revoked) { Badge("Revoked", tone: Tone.Default); }
+        }
+        Text("Acts as " + line.Holder, fontSize: FontSize.Label, color: Colors.TextSecondary, minW: "0");
+        Text(line.Revoked ? line.RevokedWords : line.Issued + " · " + line.LastUsed, fontSize: FontSize.Caption, color: Colors.TextMuted, minW: "0");
+      }
+      if (onRevoke != null) { Button("Revoke", onPress: onRevoke!, tone: Tone.Ghost, size: Size.Sm, announceAs: "Revoke " + line.Name); }
+    }
+  }
+}

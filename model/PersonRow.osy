@@ -1,0 +1,29 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.UserAccounts;
+
+// What the user manager shows — one row per person, and one person in full. Read as the manager: what they may read of
+// each person, and the app roles they hold (`partial entity RoleGrant`, below).
+
+// ⚠ THE APP GRANTS ITS MANAGERS THE READ OF WHO HOLDS WHICH ROLE — the one thing the user manager needs that
+//   Osysharp.Identity does not grant (each person reads only their own roles there):
+//     partial entity RoleGrant { security { allow read when ManagesPeople; } }
+//   One line, in the app: who reads another kit's records is the app's to say. Reading only: every CHANGE goes through `AccessChange`, so an app that also grants create/delete on RoleGrant opens a
+//   second, unrecorded way to change access.
+
+/// One person, as the people list shows them.
+public class PersonRow {
+  public Guid Id;
+  public string Name = "";
+  public string Email = "";
+  public bool Active = true;
+  /// Their address was proven — a message sent to it was received and acted on.
+  public bool Verified = false;
+  /// Two-step sign-in is on (an authenticator app, or a texted step).
+  public bool SecondFactorOn = false;
+  public DateTime? LastSignIn;
+  /// The app roles they hold, by the names the app gives them, comma-separated.
+  public string Roles = "";
+  /// The organisations they are in, comma-separated.
+  public string Organizations = "";
+}

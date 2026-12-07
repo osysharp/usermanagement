@@ -1,0 +1,7 @@
+namespace Osysharp.UserManagement;
+
+/// The hourly sweep is due — heard after the tick's commit by `AccessChangeSweep.ExpireOnTheHour`, which expires what waited too long. An
+/// event and not the tick's own body: a change's run is started again only from a function (`StartAgain`), never from
+/// a workflow's body.
+[Event("Access changes swept")]
+sealed class AccessChangeSweepDue { public DateTime At; }

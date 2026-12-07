@@ -1,0 +1,14 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Organizations;
+
+/// A role a person holds, as the detail shows it.
+public class HeldRole {
+  public role? Role = null;
+  public string Label = "";
+  /// The organisation it is held in — "" for an app role.
+  public string Organization = "";
+  public Guid? OrganizationId;
+  /// Whether a page may take it away — false for a role the app lists `Grantable = false` (it is named, never handed out).
+  public bool Removable = true;
+}

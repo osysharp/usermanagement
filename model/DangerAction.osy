@@ -1,0 +1,13 @@
+namespace Osysharp.UserManagement;
+
+/// One change in a `DangerArea`: its name is its button, with what follows from it said beside it.
+[Composable, Part]
+internal component DangerAction(string label, string consequence, Action onPress, string announceAs = "") {
+  variants { base { BorderTW = 1; Border = Colors.RowLine; } }
+  render {
+    Row(gap: 3, align: Align.Center, px: 3, py: 2, wrap: Wrapping.Wrap) {
+      Text(consequence, fontSize: FontSize.Caption, color: Colors.TextSecondary, grow: 1, basis: "180px", minW: "0");
+      DangerButton(label, onPress, announceAs);
+    }
+  }
+}

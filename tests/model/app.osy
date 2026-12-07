@@ -9,7 +9,7 @@ using Osysharp.UserManagement;
 policy IsAdmin => RoleGrant.Any(g => g.Member == user && g.Role == AppRole.Admin);
 policy ManagesPeople => IsAdmin;
 // Who invites comes from a TABLE — a role's permissions, kept as rows — not only from a role the caller holds. The kit
-// asks the server for the answer (`MayInvitePeople()`), so a policy that reads a table works where a control needs it.
+// asks the server for the answer (`PeopleDirectory.MayInvitePeople()`), so a policy that reads a table works where a control needs it.
 policy MayInvite => IsAdmin || RoleGrant.Any(g => g.Member == user && RolePermission.Any(p => p.Role == g.Role && p.Permission == Permission.InvitePeople));
 
 policy IsLead => RoleGrant.Any(g => g.Member == user && g.Role == AppRole.Lead);

@@ -1,0 +1,9 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// One tool set to tick on the issue form: the Ui kit's checkbox, holding its own tick, and telling the form each press.
+internal component ToolSetTick(string set, Action onToggle) {
+  bool ticked = false;
+  render { Checkbox(set, value: ticked, onToggle: onToggle); }
+}

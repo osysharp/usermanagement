@@ -1,0 +1,10 @@
+namespace Osysharp.UserManagement;
+
+/// One app role a manager can give a person, as "Add role" lists it — every role the app offers across the app, with
+/// whether the person already holds it.
+public class RoleOffer {
+  public role? Role = null;
+  public string Label = "";
+  public string Description = "";
+  public bool Held = false;
+}

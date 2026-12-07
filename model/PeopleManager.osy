@@ -1,0 +1,121 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Invitations;
+using Osysharp.Ui;
+
+// The user manager's screens — the people list with one person open beside it, and the app-wide trail of changes.
+// Set in Osysharp.Ui's settings vocabulary (`SettingsPage`, `SettingsSection`), so they sit in an app's settings area
+// like every other admin page. Every colour, face and size is a theme token.
+//
+// ⚑ NO POLICY IS NAMED IN HERE (the kit cannot read the app's `ManagesPeople` in its own code): the app gates the PAGE
+//   these sit on. Whether to offer an invitation is the app's `MayInvite`, ASKED OF THE SERVER (`PeopleDirectory.MayInvitePeople()`) —
+//   never reflected onto a control, which could read only the caller's own rows — so the app's answer may read any
+//   table. A control offered to somebody who may not use it is refused by the kit's rules, with the reason.
+
+/// The user manager: search, the people, one person in full beside the list (a screen of its own on a phone), and the
+/// invitations still waiting. Whether to offer an invitation is the app's `MayInvite`, which the manager asks the server
+/// once (`PeopleDirectory.MayInvitePeople()`) — so the app's policy may read a table. `canInvite: false` leaves inviting out whatever the
+/// policy says (a page that brings people in another way); it never widens it. `invitations: false` leaves the waiting invitations out, for a page that shows them on their own (`InvitationList`).
+/// In a test: `Ui.Fill("Search people", "ada"); Ui.Click("Ada Lindqvist"); Ui.Click("Sign out everywhere")`.
+[Composable]
+public component PeopleManager(bool canInvite = true, bool invitations = true) {
+  string search = "";
+  bool showInactive = true;
+  List<PersonRow> people = [];
+  Guid open = Guid.Empty;
+  PersonDetail detail = new PersonDetail();
+  bool inviting = false;
+  // Whether the list has been read yet. Until it has, the list holds rows' places rather than saying "Nobody matches":
+  // a page paints before its reads answer, and an empty list is a claim about the people, not about the wait.
+  bool loaded = false;
+  // The server's answer to the app's `MayInvite`, for the caller — false until it is asked, so nothing is offered early.
+  bool mayInvite = false;
+  live var invites = canInvite && mayInvite;
+
+  on mount { if (canInvite) { mayInvite = PeopleDirectory.MayInvitePeople(); } people = PeopleDirectory.Rows(); loaded = true; }
+
+  action Find() { people = PeopleDirectory.Rows(search, showInactive); }
+  action Open(Guid id) { detail = PeopleDirectory.PersonDetailOf(id); open = id; }
+  action Close() { open = Guid.Empty; }
+  action Changed() { people = PeopleDirectory.Rows(search, showInactive); if (open != Guid.Empty) { detail = PeopleDirectory.PersonDetailOf(open); } }
+  action StartInvite() { inviting = true; }
+  action StopInvite() { inviting = false; }
+  action Invited() { inviting = false; }
+
+  render {
+    Row(gap: 0, align: Align.Stretch, w: "100%", minH: "100%") {
+      if (open == Guid.Empty || Layout.AtLeast(Laptop)) {
+        // The head is a band across the whole area (the page-head tokens'), its words in the page's own measure
+        // (`Length.PeoplePageW`); the list keeps that measure and the page's sides below it.
+        Stack(gap: 0, grow: 1, minW: "0", label: "People page") {
+          PageHead("People", subtitle: "Who works here, what each may do, and who changed it.", column: PageColumn.People) {
+            if (invites) { Button("Invite someone", onPress: StartInvite, tone: Tone.Primary, shortcut: "I"); }
+          }
+          Stack(gap: 4, w: "100%", maxW: Length.PeoplePageW, px: Space.SettingsPageX, pt: 4, pb: 5, label: "People column") {
+          // ── the list: a dense table on its own surface, its toolbar above it ──────────────────────────────────
+          // ⚑ THE SWITCHBOARD FLOOR'S DENSE LIST (the helpdesk queue's): a compact filter rather than a page-wide
+          //   field, a header row in caption type, 44px rows with an avatar, roles as chips, and the last sign-in in
+          //   words ("2 h ago", "Never") — so the list reads as a list, never as an unfinished form.
+          Stack(gap: 0, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden) {
+            Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap, px: 3, py: 2, borderBW: 1, border: Colors.Border) {
+              // The field IS the box (so its focus ring is the box's), with the glass laid over its left edge.
+              Box(position: Position.Relative, w: Layout.AtLeast(Tablet) ? "280px" : "100%") {
+                Input(value: search, label: "Search people", placeholder: "Find by name or address", onEnter: Find,
+                      w: "100%", h: Length.ControlSm, pl: 7, pr: 2, rounded: Radius.Md, borderW: 1, border: Colors.Border,
+                      bg: Colors.Bg, fontSize: FontSize.Label);
+                Box(position: Position.Absolute, left: "10px", top: "0", bottom: "0", display: Display.Flex,
+                    align: Align.Center, decorative: true) {
+                  Icon(Icons.Search, size: 14, color: Colors.TextMuted);
+                }
+              }
+              Checkbox("Show deactivated people", value: showInactive, onToggle: Find);
+              Spacer();
+              Text(!loaded ? "" : people.Count == 1 ? "1 person" : people.Count + " people", fontFamily: Font.Mono,
+                   fontSize: FontSize.Caption, color: Colors.TextMuted, fontVariant: FontVariant.TabularNums);
+            }
+            if (Layout.AtLeast(Tablet)) {
+              Row(gap: 3, align: Align.Center, px: 3, py: 2, bg: Colors.Sunken, borderBW: 1, border: Colors.Border, decorative: true) {
+                Text("Person", fontSize: FontSize.Caption, fontWeight: FontWeight.Medium, color: Colors.TextMuted, grow: 1, pl: 7);
+                Text("Roles", fontSize: FontSize.Caption, fontWeight: FontWeight.Medium, color: Colors.TextMuted, w: "200px");
+                Text("Two-step", fontSize: FontSize.Caption, fontWeight: FontWeight.Medium, color: Colors.TextMuted, w: "88px");
+                Text("Last signed in", fontSize: FontSize.Caption, fontWeight: FontWeight.Medium, color: Colors.TextMuted, w: "104px",
+                     textAlign: TextAlign.Right);
+              }
+            }
+            Stack(gap: 0, role: UiRole.List, label: "Everyone") {
+              if (!loaded) {
+                // A person row's height (44px), three times — the list's place while it is read.
+                Box(px: 3, py: 3) { Skeleton(); }
+                Box(px: 3, py: 3) { Skeleton(); }
+                Box(px: 3, py: 3) { Skeleton(shape: SkeletonShape.HalfLine); }
+              } else if (people.Count == 0) {
+                Box(p: 5) {
+                  EmptyState("Nobody matches", body: search == "" ? "There is nobody here yet — invite someone." : $"Nobody's name or address contains “{search}”.");
+                }
+              }
+              foreach (var p in people) { PersonListRow(p, p.Id == open, () => Open(p.Id), Layout.AtLeast(Tablet)); }
+            }
+          }
+          if (invitations) {
+            Stack(gap: 2, pt: 2) {
+              Text("Waiting invitations", fontWeight: FontWeight.Semibold);
+              InvitationList(canChange: invites);
+            }
+          }
+          }
+        }
+      }
+      if (open != Guid.Empty) {
+        Stack(gap: 0, w: Layout.AtLeast(Laptop) ? Length.DrawerW : "100%", shrink: 0, borderLW: 1, border: Colors.DrawerLine,
+              bg: Colors.Surface, minH: "100%") {
+          PersonPanel(detail, Changed, Close);
+        }
+      }
+    }
+    if (inviting) {
+      Dialog("Invite someone", onDismiss: StopInvite, subtitle: "They get a link by mail, and join with the role you choose.") {
+        InviteForm(onSent: Invited, canSend: invites);
+      }
+    }
+  }
+}

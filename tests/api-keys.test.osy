@@ -15,8 +15,8 @@ string Me(string key) {
 [Test(Team)]
 void a_key_acts_as_the_person_it_was_issued_to_and_a_revoked_key_is_refused_at_once() {
   var ada = Person("ada@desk.test");
-  IssuedApiKey issued = new IssuedApiKey();
-  runas (Sam) { issued = IssueApiKey(ada, "Nightly export"); }
+  ApiKey.Issued issued = new ApiKey.Issued();
+  runas (Sam) { issued = ApiKey.Issue(ada, "Nightly export"); }
   Assert.StartsWith("pk_", issued.Key);
   // The key is Ada — not Sam, who issued it.
   Assert.Contains("ada@desk.test", Me(issued.Key));
@@ -27,7 +27,7 @@ void a_key_acts_as_the_person_it_was_issued_to_and_a_revoked_key_is_refused_at_o
     Assert.Equal("…" + issued.Key.Substring(issued.Key.Length - 4), k.Ending);
     // Its use is recorded, to the minute.
     Assert.NotNull(User.Single(u => u.Email == "ada@desk.test").ApiKeyUsedAt);
-    RevokeApiKey(k, "Export moved to the warehouse");
+    k.Revoke("Export moved to the warehouse");
   }
   // Refused at the very next request.
   Assert.Equal("HTTP 401", Me(issued.Key));
@@ -36,21 +36,21 @@ void a_key_acts_as_the_person_it_was_issued_to_and_a_revoked_key_is_refused_at_o
     Assert.Equal(AccessChangeKind.ApiKeyIssued, trail[0].Kind);
     Assert.Equal(AccessChangeKind.ApiKeyRevoked, trail[1].Kind);
     Assert.Equal("Export moved to the warehouse", trail[1].Reason);
-    Assert.Contains("Revoked the API key “Nightly export”", AccessTrail()[0].What);
+    Assert.Contains("Revoked the API key “Nightly export”", AccessChange.Trail()[0].What);
   }
 }
 
-// A KEY FOR SOME TOOL SETS (KEYSCOPE D-KEYSCOPE-7): `IssueApiKey(…, tools)` mints a key that reaches only those sets — on the REST
+// A KEY FOR SOME TOOL SETS (KEYSCOPE D-KEYSCOPE-7): `ApiKey.Issue(…, tools)` mints a key that reaches only those sets — on the REST
 // API the function of its catalog (`/me`), never an entity route; over MCP that catalog's tool alone — where the same person's key for
 // every set reads the desk's notices too. The record says the sets. SECURITY-INVARIANT(a-scoped-key-reaches-only-its-sets).
 [Test(Team)]
 void a_key_issued_for_some_tool_sets_reaches_only_them() {
   var ada = Person("ada@desk.test");
-  IssuedApiKey scoped = new IssuedApiKey();
-  IssuedApiKey whole = new IssuedApiKey();
+  ApiKey.Issued scoped = new ApiKey.Issued();
+  ApiKey.Issued whole = new ApiKey.Issued();
   runas (Sam) {
-    scoped = IssueApiKey(ada, "Who-am-I bot", "", "me");
-    whole = IssueApiKey(ada, "Everything");
+    scoped = ApiKey.Issue(ada, "Who-am-I bot", "", "me");
+    whole = ApiKey.Issue(ada, "Everything");
   }
   Assert.EndsWith("~me", scoped.Key);
   Assert.Contains("ada@desk.test", Me(scoped.Key));
@@ -69,9 +69,9 @@ void a_key_issued_for_some_tool_sets_reaches_only_them() {
 [Test(Team)]
 void only_a_people_manager_issues_a_key_and_nobody_reads_one_back() {
   var ada = Person("ada@desk.test");
-  runas (Ada) { Assert.Denied(() => IssueApiKey(ada, "My own")); }
-  IssuedApiKey issued = new IssuedApiKey();
-  runas (Sam) { issued = IssueApiKey(ada, "Zapier"); }
+  runas (Ada) { Assert.Denied(() => ApiKey.Issue(ada, "My own")); }
+  ApiKey.Issued issued = new ApiKey.Issued();
+  runas (Sam) { issued = ApiKey.Issue(ada, "Zapier"); }
   // Nobody reads the hash back — not the manager, not the holder.
   runas (Sam) { Assert.Null(ApiKey.Single(k => k.Id == issued.Id).PendingHash); }
   runas (Ada) {
@@ -94,11 +94,11 @@ void only_a_people_manager_issues_a_key_and_nobody_reads_one_back() {
 void a_non_manager_is_refused_what_a_key_may_carry_before_any_mint() {
   var ada = Person("ada@desk.test");
   runas (Ada) {
-    Assert.Denied(() => KeyToolSets());
-    Assert.Denied(() => IssueApiKey(ada, "My own", "", "nope"));
+    Assert.Denied(() => ApiKey.ToolSets());
+    Assert.Denied(() => ApiKey.Issue(ada, "My own", "", "nope"));
   }
   runas (Sam) {
-    Assert.Equal("me,notices", string.Join(",", KeyToolSets()));
+    Assert.Equal("me,notices", string.Join(",", ApiKey.ToolSets()));
     Assert.Equal(0, ApiKey.Count());
   }
 }
@@ -106,22 +106,22 @@ void a_non_manager_is_refused_what_a_key_may_carry_before_any_mint() {
 [Test(Team)]
 void two_keys_at_most_and_deactivating_a_person_revokes_theirs() {
   var ada = Person("ada@desk.test");
-  IssuedApiKey first = new IssuedApiKey();
-  IssuedApiKey second = new IssuedApiKey();
+  ApiKey.Issued first = new ApiKey.Issued();
+  ApiKey.Issued second = new ApiKey.Issued();
   runas (Sam) {
-    first = IssueApiKey(ada, "Export");
-    second = IssueApiKey(ada, "Zapier");
+    first = ApiKey.Issue(ada, "Export");
+    second = ApiKey.Issue(ada, "Zapier");
     Assert.Equal("This account already holds two keys — revoke one before issuing another.",
-                 Assert.Throws<ValidationException>(() => IssueApiKey(ada, "Third")).Message);
+                 Assert.Throws<ValidationException>(() => ApiKey.Issue(ada, "Third")).Message);
   }
   Assert.Contains("ada@desk.test", Me(second.Key));
-  runas (Sam) { Deactivate(ada, "Left the company"); }
+  runas (Sam) { AccessChange.Deactivate(ada, "Left the company"); }
   Assert.Equal("HTTP 401", Me(first.Key));
   Assert.Equal("HTTP 401", Me(second.Key));
   runas (Sam) {
     Assert.Equal(0, ApiKey.Count(k => k.RevokedAt == null));
     Assert.Equal("This account is deactivated — reactivate it before issuing it a key.",
-                 Assert.Throws<ValidationException>(() => IssueApiKey(ada, "Again")).Message);
+                 Assert.Throws<ValidationException>(() => ApiKey.Issue(ada, "Again")).Message);
   }
 }
 
@@ -132,15 +132,15 @@ void nobody_issues_a_key_to_or_changes_the_access_of_the_apps_own_accounts() {
   var changer = Actor.Of<AccessChanger>();
   runas (Sam) {
     Assert.Contains("the app's own account",
-                    Assert.Throws<ValidationException>(() => IssueApiKey(changer, "Mine now")).Message);
+                    Assert.Throws<ValidationException>(() => ApiKey.Issue(changer, "Mine now")).Message);
     Assert.Contains("the app's own account",
-                    Assert.Throws<ValidationException>(() => Deactivate(changer, "Stop it")).Message);
+                    Assert.Throws<ValidationException>(() => AccessChange.Deactivate(changer, "Stop it")).Message);
     Assert.Equal(0, ApiKey.Count(k => k.Holder == changer));
     Assert.Equal(0, AccessChange.Count(c => c.Person == changer));
   }
 }
 
-// A KEY SEALED FOR A HOST (PLATFORM-765): `IssueApiKeySealedFor` issues a key exactly as `IssueApiKey` does — an access change its
+// A KEY SEALED FOR A HOST (PLATFORM-765): `ApiKey.IssueSealedFor` issues a key exactly as `ApiKey.Issue` does — an access change its
 // run applies, a key slot on the account — but answers it only sealed (fcs1) for the host row, so nobody, the manager included, is
 // shown the key. It reaches only its tool sets and ends when it was told to; a non-manager is refused before anything is minted, and
 // the app's own actor issues one only once the app says it may (`IssuesApiKeys`). SECURITY-INVARIANT(a-minted-key-is-sealed-only-to-a-declared-recipient).
@@ -149,11 +149,11 @@ string HostKey() { return "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEYiOTxMFRx6nQ0T+o
 [Test(Team)]
 void a_key_sealed_for_a_host_is_issued_as_an_access_change_and_shown_to_nobody() {
   var ada = Person("ada@desk.test");
-  IssuedSealedApiKey issued = new IssuedSealedApiKey();
+  ApiKey.IssuedSealed issued = new ApiKey.IssuedSealed();
   runas (Sam) {
     var host = new BuildHost { Name = "ft-mini", SealingKey = HostKey() };
     UnitOfWork.Commit();
-    issued = IssueApiKeySealedFor(ada, "Design review", to: host, kind: "design-read", why: "a review on ft-mini",
+    issued = ApiKey.IssueSealedFor(ada, "Design review", to: host, kind: "design-read", why: "a review on ft-mini",
                                   reason: "the build host reads one design", tools: "me", expiresIn: TimeSpan.FromHours(2));
   }
   Assert.StartsWith("fcs1.", issued.Sealed);
@@ -172,7 +172,7 @@ void a_key_sealed_for_a_host_is_issued_as_an_access_change_and_shown_to_nobody()
   // A person who does not manage people is refused before any key is minted.
   runas (Ada) {
     var host = BuildHost.Single(h => h.Name == "ft-mini");
-    Assert.Denied(() => IssueApiKeySealedFor(ada, "My own", to: host, kind: "design-read", why: "mine"));
+    Assert.Denied(() => ApiKey.IssueSealedFor(ada, "My own", to: host, kind: "design-read", why: "mine"));
   }
   runas (Sam) { Assert.Equal(1, ApiKey.Count()); }
 }
@@ -180,11 +180,11 @@ void a_key_sealed_for_a_host_is_issued_as_an_access_change_and_shown_to_nobody()
 [Test(Team)]
 void the_apps_own_actor_issues_a_sealed_key_once_the_app_lets_it() {
   var ada = Person("ada@desk.test");
-  IssuedSealedApiKey issued = new IssuedSealedApiKey();
+  ApiKey.IssuedSealed issued = new ApiKey.IssuedSealed();
   runas (Actor.Of<ReviewKeys>()) {
     var host = new BuildHost { Name = "ft-mini", SealingKey = HostKey() };
     UnitOfWork.Commit();
-    issued = IssueApiKeySealedForAsActor(ada, "Review session", to: host, kind: "design-read", why: "a review session",
+    issued = ApiKey.IssueSealedForAsActor(ada, "Review session", to: host, kind: "design-read", why: "a review session",
                                          tools: "me", expiresIn: TimeSpan.FromMinutes(30));
   }
   Assert.StartsWith("fcs1.", issued.Sealed);
@@ -196,21 +196,21 @@ void the_apps_own_actor_issues_a_sealed_key_once_the_app_lets_it() {
   // …and an actor the app did not name may not, nor may a manager call the actor's door.
   runas (Actor.Of<NightlyReport>()) {
     var host = BuildHost.Single(h => h.Name == "ft-mini");
-    Assert.Denied(() => IssueApiKeySealedForAsActor(ada, "Not mine", to: host, kind: "design-read", why: "no"));
+    Assert.Denied(() => ApiKey.IssueSealedForAsActor(ada, "Not mine", to: host, kind: "design-read", why: "no"));
   }
   runas (Sam) {
     var host = BuildHost.Single(h => h.Name == "ft-mini");
-    Assert.Denied(() => IssueApiKeySealedForAsActor(ada, "Not mine", to: host, kind: "design-read", why: "no"));
+    Assert.Denied(() => ApiKey.IssueSealedForAsActor(ada, "Not mine", to: host, kind: "design-read", why: "no"));
     Assert.Equal(1, ApiKey.Count());
   }
 }
 
-// A KEY THAT ENDS (PLATFORM-765): `IssueApiKey(…, expiresIn:)` issues a key that works until then — and the list keeps when.
+// A KEY THAT ENDS (PLATFORM-765): `ApiKey.Issue(…, expiresIn:)` issues a key that works until then — and the list keeps when.
 [Test(Team)]
 void a_key_issued_to_expire_works_until_then_and_says_when() {
   var ada = Person("ada@desk.test");
-  IssuedApiKey issued = new IssuedApiKey();
-  runas (Sam) { issued = IssueApiKey(ada, "One afternoon", "", "me", TimeSpan.FromHours(4)); }
+  ApiKey.Issued issued = new ApiKey.Issued();
+  runas (Sam) { issued = ApiKey.Issue(ada, "One afternoon", "", "me", TimeSpan.FromHours(4)); }
   Assert.Contains("ada@desk.test", Me(issued.Key));
   runas (Sam) {
     var k = ApiKey.Single(x => x.Id == issued.Id);

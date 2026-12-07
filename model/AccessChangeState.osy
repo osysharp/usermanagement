@@ -1,0 +1,8 @@
+namespace Osysharp.UserManagement;
+
+/// Where a change stands — applied in the same commit that records it, or refused (with the reason) when it breaks a rule
+/// every change obeys. The functions below check first and refuse before anything is recorded; the run checks again,
+/// because a change can be recorded without them. A change its run did not apply within `AccessChange.WaitsAtMost()` of
+/// being asked for is expired, with the reason, and never made: a grant applied a day late is one nobody decided now.
+/// ⚠ Appended, never inserted: a state is stored by its position.
+public enum AccessChangeState { Requested, Applied, Refused, Expired }

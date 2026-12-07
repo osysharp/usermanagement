@@ -1,0 +1,7 @@
+namespace Osysharp.UserManagement;
+
+/// Whether the hourly sweep for changes that waited too long runs. ⚠ Appended, never inserted.
+public enum AccessChangeSweepState {
+  [Label("Checking hourly")] Watching,
+  [Label("Stopped")] Stopped,
+}

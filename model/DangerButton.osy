@@ -1,0 +1,14 @@
+namespace Osysharp.UserManagement;
+
+/// The danger area's button: the danger ink on the surface, outlined — a step below a filled danger button, because the
+/// press only opens the question.
+[Composable, Part]
+internal component DangerButton(string label, Action onPress, string announceAs = "") {
+  variants {
+    base { Display = Display.InlineFlex; AlignItems = Align.Center; H = Length.ControlSm; Px = 3; Rounded = Radius.Sm;
+           FontSize = FontSize.Label; FontWeight = FontWeight.Semibold; Bg = Colors.Surface; Color = Colors.DangerInk;
+           BorderW = 1; Border = Colors.DangerTint; Cursor = Cursor.Pointer; WhiteSpace = WhiteSpace.Nowrap; Shrink = 0;
+           Transition = Motion.Fast; Hover { Bg = Colors.DangerTint; } Focus { Shadow = Shadow.Ring; } }
+  }
+  render { Pressable(onClick: onPress, label: announceAs != "" ? announceAs : label) { Text(label); } }
+}

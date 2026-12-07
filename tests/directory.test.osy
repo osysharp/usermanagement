@@ -22,7 +22,7 @@ principal Ada => User.Single(u => u.Email == "ada@desk.test");
 [Test(Directory)]
 void the_list_shows_each_persons_roles_by_the_apps_names_and_whether_two_step_is_on() {
   runas (Sam) {
-    var rows = PeopleList();
+    var rows = PeopleDirectory.Rows();
     Assert.Equal(3, rows.Count);
     var ada = rows.Single(r => r.Email == "ada@desk.test");
     // The integration role is not offered, so it is not a name a person reads either.
@@ -44,23 +44,23 @@ void the_list_leaves_out_every_declared_actors_account() {
   var changer = Actor.Of<AccessChanger>();
   var invitations = Actor.Of<Osysharp.Invitations.InvitationRun>();
   runas (Sam) {
-    var listed = PeopleList().Select(r => r.Id).ToList();
+    var listed = PeopleDirectory.Rows().Select(r => r.Id).ToList();
     Assert.Equal(3, listed.Count);
     Assert.False(listed.Contains(robot.Id));
     Assert.False(listed.Contains(changer.Id));
     Assert.False(listed.Contains(invitations.Id));
-    Assert.Equal(0, PeopleList("report").Count);
-    Assert.Equal(0, PeopleList("actors.osyrin").Count);
-    Assert.False(KeyHolders().Any(p => p.Id == robot.Id || p.Id == changer.Id || p.Id == invitations.Id));
+    Assert.Equal(0, PeopleDirectory.Rows("report").Count);
+    Assert.Equal(0, PeopleDirectory.Rows("actors.osyrin").Count);
+    Assert.False(Integration.KeyHolders().Any(p => p.Id == robot.Id || p.Id == changer.Id || p.Id == invitations.Id));
   }
 }
 
 [Test(Directory)]
 void the_list_searches_names_and_addresses_and_can_leave_out_the_deactivated() {
   runas (Sam) {
-    Assert.Equal(1, PeopleList("AGENT").Count);
-    Assert.Equal(1, PeopleList("sam@").Count);
-    Assert.Equal(2, PeopleList(includeInactive: false).Count);
+    Assert.Equal(1, PeopleDirectory.Rows("AGENT").Count);
+    Assert.Equal(1, PeopleDirectory.Rows("sam@").Count);
+    Assert.Equal(2, PeopleDirectory.Rows(includeInactive: false).Count);
   }
 }
 
@@ -68,9 +68,9 @@ void the_list_searches_names_and_addresses_and_can_leave_out_the_deactivated() {
 void a_persons_detail_offers_only_the_roles_they_do_not_hold_and_shows_their_history() {
   User? ada = null;
   runas (Sam) { ada = User.Single(u => u.Email == "ada@desk.test"); }
-  runas (Sam) { GrantRole(ada!, AppRole.Lead, "Night shift lead"); }
+  runas (Sam) { AccessChange.GrantRole(ada!, AppRole.Lead, "Night shift lead"); }
   runas (Sam) {
-    var d = PersonDetailOf(ada!.Id);
+    var d = PeopleDirectory.PersonDetailOf(ada!.Id);
     Assert.Equal("Ada Agent", d.Name);
     Assert.True(d.SecondFactorOn);
     Assert.False(d.SecondFactorRequired);
@@ -83,7 +83,7 @@ void a_persons_detail_offers_only_the_roles_they_do_not_hold_and_shows_their_his
     Assert.Equal("Granted Lead", d.History[0].What);
     Assert.Equal("Sam Admin", d.History[0].By);
     Assert.Equal("Night shift lead", d.History[0].Reason);
-    Assert.Equal(1, AccessTrail().Count);
+    Assert.Equal(1, AccessChange.Trail().Count);
   }
 }
 
@@ -91,7 +91,7 @@ void a_persons_detail_offers_only_the_roles_they_do_not_hold_and_shows_their_his
 void the_list_is_for_people_managers() {
   // An agent reads who else is here (the directory), but not the roles anybody else holds.
   runas (Ada) {
-    var rows = PeopleList();
+    var rows = PeopleDirectory.Rows();
     Assert.Equal("", rows.Single(r => r.Email == "sam@desk.test").Roles);
   }
 }

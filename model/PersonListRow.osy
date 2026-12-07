@@ -1,0 +1,55 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.UserAccounts;
+using Osysharp.Ui;
+
+/// One person in the list — a lamp for whether they may sign in, their name and address, their roles, whether
+/// two-step sign-in is on, and when they last signed in.
+[Composable, Part]
+internal component PersonListRow(PersonRow p, bool current, Action onOpen, bool columns = true) {
+  variants {
+    base { Display = Display.Flex; Px = 3; Py = 2; Gap = 3; BorderBW = 1; Border = Colors.Border; Cursor = Cursor.Pointer;
+           Bg = Colors.Surface; Transition = Motion.Fast; Hover { Bg = Colors.Muted; } }
+    current { Bg = Colors.Primary.Subtle; Hover { Bg = Colors.Primary.Subtle; } }
+  }
+  render {
+    Pressable(onClick: onOpen, label: p.Name, role: UiRole.ListItem, current: current) {
+      Row(gap: 3, align: Align.Center, w: "100%", minW: "0") {
+        // The avatar carries whether they can sign in: a deactivated account is drawn faded, with its word beside the name.
+        Box(position: Position.Relative, shrink: 0, opacity: p.Active ? "1" : "0.45") {
+          Avatar(PeopleDirectory.PersonInitials(p.Name), size: Size.Sm);
+        }
+        Stack(gap: 0, grow: 1, minW: "0") {
+          Row(gap: 2, align: Align.Center, minW: "0") {
+            Text(p.Name, fontSize: FontSize.Label, fontWeight: FontWeight.Medium,
+                 color: p.Active ? Colors.OnSurface : Colors.TextMuted, whiteSpace: WhiteSpace.Nowrap,
+                 overflow: Overflow.Hidden, textOverflow: TextOverflow.Ellipsis, minW: "0");
+            if (!p.Active) { Badge("Deactivated", tone: Tone.Ghost); }
+          }
+          Text(p.Email + (p.Organizations != "" ? " · " + p.Organizations : ""), fontSize: FontSize.Caption, color: Colors.TextMuted,
+               whiteSpace: WhiteSpace.Nowrap, overflow: Overflow.Hidden, textOverflow: TextOverflow.Ellipsis, minW: "0");
+          // On a phone the columns fold under the name: the roles, and whether two-step is on.
+          if (!columns && (p.Roles != "" || p.SecondFactorOn)) {
+            Row(gap: 1, wrap: Wrapping.Wrap, pt: 1) {
+              foreach (var r in PeopleDirectory.RolesOf(p)) { Badge(r, tone: PeopleDirectory.RoleTone(r)); }
+              if (p.SecondFactorOn) { Badge("Two-step on", tone: Tone.Ghost); }
+            }
+          }
+        }
+        if (columns) {
+          Row(gap: 1, wrap: Wrapping.Wrap, w: "200px", shrink: 0) {
+            foreach (var r in PeopleDirectory.RolesOf(p)) { Badge(r, tone: PeopleDirectory.RoleTone(r)); }
+            if (p.Roles == "") { Text("No role", fontSize: FontSize.Caption, color: Colors.TextMuted); }
+          }
+          Row(gap: 1, align: Align.Center, w: "88px", shrink: 0) {
+            Lamp(lit: p.SecondFactorOn, tone: Tone.Success);
+            Text(p.SecondFactorOn ? "On" : "Off", fontSize: FontSize.Caption, color: p.SecondFactorOn ? Colors.OnSurface : Colors.TextMuted);
+          }
+        }
+        Text(PeopleDirectory.SignedInWhen(p.LastSignIn, DateTime.UtcNow), fontSize: FontSize.Caption,
+             color: p.LastSignIn == null ? Colors.TextMuted : Colors.TextSecondary, w: columns ? "104px" : "auto", shrink: 0,
+             textAlign: TextAlign.Right, fontVariant: FontVariant.TabularNums, whiteSpace: WhiteSpace.Nowrap);
+      }
+    }
+  }
+}

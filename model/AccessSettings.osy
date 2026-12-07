@@ -1,0 +1,13 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// Every change to somebody's access, newest first — an auditor's page.
+[Route("/settings/access")] [Layout(SettingsFrame)] [Authorize(ManagesPeople)] [Render(CSR)] [Title("Access changes")]
+public component AccessSettings() {
+  render {
+    SettingsPage("Access changes", description: "Every change to somebody's access — a role, an account switched off, a lost phone, a sign-out — with who made it and why. Nobody edits or deletes these.") {
+      AccessTrailList();
+    }
+  }
+}

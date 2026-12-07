@@ -1,0 +1,9 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// The people, and the changes a person who looks after them makes — the user manager, as a settings page.
+[Route("/settings/people")] [Layout(SettingsFrame)] [Authorize(ManagesPeople)] [Render(CSR)] [Title("People")]
+public component PeopleSettings() {
+  render { PeopleManager(); }
+}

@@ -1,0 +1,29 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+
+/// One person in full — for the user manager's detail.
+public class PersonDetail {
+  public Guid Id;
+  public string Name = "";
+  public string Email = "";
+  public bool Active = true;
+  public bool Verified = false;
+  public bool SecondFactorOn = false;
+  public DateTime? SecondFactorSince;
+  /// Whether the app requires two-step sign-in of them.
+  public bool SecondFactorRequired = false;
+  public bool SignsInWithPassword = false;
+  /// A program, not a person (`Integration`): it never signs in, and acts through its API keys.
+  public bool IsIntegration = false;
+  public DateTime? LastSignIn;
+  /// How many places they are signed in right now (other than the manager's own session).
+  public int SignedIn = 0;
+  public List<HeldRole> Roles = [];
+  /// The offered app roles they do NOT hold — what a manager may grant them.
+  public List<RoleOption> Grantable = [];
+  /// Every app role the app offers, held or not — what "Add role" lists, so the whole of what can be given is in view.
+  public List<RoleOffer> Offered = [];
+  public List<AccessChange.TrailEvent> History = [];
+}

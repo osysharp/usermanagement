@@ -1,0 +1,15 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.UserAccounts;
+
+[Email]
+internal component AccessChangeExpiredMail(string change, DateTime asked, string reason) {
+  subject => "An access change you asked for expired and was not made";
+  render {
+    EmailLayout(Osysharp.UserAccounts.Accounts.AppName(), preview: $"{change} was not made — ask again.") {
+      EmailHeading("An access change expired");
+      EmailText($"On {asked.ToString("d MMM yyyy HH:mm")} UTC you asked for this change to somebody's access: {change}{(reason != "" ? " (“" + reason + "”)" : "")}. It waited more than 24 hours without being applied, so it expired and was not made.");
+      EmailNote("Ask again if it is still wanted — it is on the access trail, marked Expired.");
+    }
+  }
+}

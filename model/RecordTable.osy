@@ -1,0 +1,37 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// A table of records: `columns` are its headings (the last one "" when each row ends in an action), `cols` its grid
+/// template. The rows are the slot (`RecordRow`). In a test it is the grid named `label` on a wide screen —
+/// `Assert.Cell("Nightly export", "Acts as", "Ada Moreno")` — and a list of that name on a phone.
+[Composable, Part]
+component RecordTable(string label, string[] columns, string cols, bool loaded = true, bool empty = false,
+                      string problem = "", Action? onRetry = null) {
+  render {
+    Stack(gap: 0, w: "100%", bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden,
+          role: (!loaded || empty || problem != "") ? UiRole.Group : Layout.AtLeast(Tablet) ? UiRole.Grid : UiRole.List, label: label) {
+      if (Layout.AtLeast(Tablet) && loaded && !empty && problem == "") {
+        Box(display: Display.Grid, cols: cols, gap: 3, px: 3, py: 2, bg: Colors.Sunken, role: UiRole.GridRow) {
+          foreach (var c in PeopleDirectory.RecordCellsOf(columns, columns)) {
+            Row(role: UiRole.ColumnHeader, minW: "0", label: c.Text == "" ? "Actions" : c.Text) {
+              Text(c.Text, fontSize: FontSize.Caption, fontWeight: FontWeight.Medium, color: Colors.MetaText);
+            }
+          }
+        }
+      }
+      if (problem != "") {
+        Stack(gap: 2, p: 4, align: Align.Start) {
+          Alert(problem, title: "This list could not be read", tone: Tone.Danger);
+          if (onRetry != null) { Button("Try again", onPress: onRetry!, size: Size.Sm); }
+        }
+      } else if (!loaded) {
+        Box(px: 3, py: 3) { Skeleton(); }
+        Box(px: 3, py: 3, borderTW: 1, border: Colors.RowLine) { Skeleton(); }
+        Box(px: 3, py: 3, borderTW: 1, border: Colors.RowLine) { Skeleton(shape: SkeletonShape.HalfLine); }
+      } else {
+        Slot;
+      }
+    }
+  }
+}

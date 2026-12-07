@@ -25,29 +25,29 @@ principal ZapierAccount => Integration.Single(i => i.DisplayName == "Zapier");
 // trail and the key list name it, as "Zapier", owned by the manager.
 [Test(Team)]
 void an_integration_holds_a_key_and_acts_under_its_own_name() {
-  IssuedApiKey issued = new IssuedApiKey();
+  ApiKey.Issued issued = new ApiKey.Issued();
   runas (Sam) {
-    var zapier = AddIntegration("Zapier", AppRole.Agent, reason: "Tickets from the web form");
+    var zapier = Integration.Register("Zapier", AppRole.Agent, reason: "Tickets from the web form");
     Assert.Equal("Zapier", zapier.DisplayName);
     Assert.EndsWith("@integrations.invalid", zapier.Email);
     Assert.Equal("Sam", zapier.Owner.DisplayName);
     Assert.True(RoleGrant.Any(g => g.Member == zapier && g.Role == AppRole.Agent));
-    issued = IssueApiKey(zapier, "Web form");
+    issued = ApiKey.Issue(zapier, "Web form");
   }
   var caller = Caller(issued.Key);
   Assert.Contains("@integrations.invalid", caller);
   Assert.DoesNotContain("sam@desk.test", caller);
   runas (Sam) {
-    var line = ApiKeyLines(DateTime.UtcNow)[0];
+    var line = ApiKey.Lines(DateTime.UtcNow)[0];
     Assert.Equal("Zapier", line.Holder);
     // The platform still records the key's use on an account nobody may edit.
     Assert.NotNull(Integration.Single(i => i.DisplayName == "Zapier").ApiKeyUsedAt);
     Assert.Equal("Last used just now", line.LastUsed);
-    var trail = AccessTrail();
+    var trail = AccessChange.Trail();
     Assert.Equal("Issued the API key “Web form” " + line.Ending + " — Zapier", trail[0].What);
     Assert.Equal("Added the integration “Zapier” as Agent, owned by Sam", trail[1].What);
     Assert.Equal("Tickets from the web form", trail[1].Reason);
-    var listed = IntegrationLines();
+    var listed = Integration.Lines();
     Assert.Equal(1, listed.Count);
     Assert.Equal("Agent", listed[0].Roles);
     Assert.Equal(1, listed[0].Keys);
@@ -59,7 +59,7 @@ void an_integration_holds_a_key_and_acts_under_its_own_name() {
 [Test(Team)]
 void an_integration_cannot_sign_in_by_any_door() {
   string address = "";
-  runas (Sam) { address = AddIntegration("Zapier", AppRole.Agent).Email; }
+  runas (Sam) { address = Integration.Register("Zapier", AppRole.Agent).Email; }
   Assert.Equal("", SignedIn(address, ""));
   Assert.Equal("", SignedIn(address, "correct-horse-1"));
   runas (AuthBootstrap) {
@@ -74,7 +74,7 @@ void an_integration_cannot_sign_in_by_any_door() {
 // put another name on everything it has done.
 [Test(Team)]
 void an_integration_cannot_rename_itself() {
-  runas (Sam) { AddIntegration("Zapier", AppRole.Agent); }
+  runas (Sam) { Integration.Register("Zapier", AppRole.Agent); }
   runas (ZapierAccount) {
     Assert.Denied(() => {
       var me = Integration.Single(i => i.DisplayName == "Zapier");
@@ -96,36 +96,36 @@ void an_integration_cannot_rename_itself() {
 // integration or issues it a key — the integration cannot issue itself one either — and only with a role the app offers.
 [Test(Team)]
 void only_a_people_manager_adds_an_integration_and_issues_its_keys() {
-  runas (Ada) { Assert.Denied(() => AddIntegration("Mine", AppRole.Agent)); }
+  runas (Ada) { Assert.Denied(() => Integration.Register("Mine", AppRole.Agent)); }
   runas (Sam) {
     Assert.Equal("That role is not one this app hands out.",
-                 Assert.Throws<ValidationException>(() => AddIntegration("Mailbox", AppRole.Integration)).Message);
-    AddIntegration("Zapier", AppRole.Agent);
+                 Assert.Throws<ValidationException>(() => Integration.Register("Mailbox", AppRole.Integration)).Message);
+    Integration.Register("Zapier", AppRole.Agent);
   }
   var zapier = Zapier();
-  runas (Ada) { Assert.Denied(() => IssueApiKey(zapier, "Mine")); }
-  runas (ZapierAccount) { Assert.Denied(() => IssueApiKey(zapier, "Mine")); }
+  runas (Ada) { Assert.Denied(() => ApiKey.Issue(zapier, "Mine")); }
+  runas (ZapierAccount) { Assert.Denied(() => ApiKey.Issue(zapier, "Mine")); }
   runas (Sam) { Assert.Equal(0, ApiKey.Count()); }
 }
 
 // Switching an integration off revokes every key it holds, at the next request.
 [Test(Team)]
 void deactivating_an_integration_revokes_its_keys() {
-  IssuedApiKey first = new IssuedApiKey();
-  IssuedApiKey second = new IssuedApiKey();
+  ApiKey.Issued first = new ApiKey.Issued();
+  ApiKey.Issued second = new ApiKey.Issued();
   runas (Sam) {
-    var zapier = AddIntegration("Zapier", AppRole.Agent);
-    first = IssueApiKey(zapier, "Web form");
-    second = IssueApiKey(zapier, "Mailbox");
+    var zapier = Integration.Register("Zapier", AppRole.Agent);
+    first = ApiKey.Issue(zapier, "Web form");
+    second = ApiKey.Issue(zapier, "Mailbox");
   }
   Assert.Contains("@integrations.invalid", Caller(second.Key));
-  runas (Sam) { Deactivate(Zapier(), "We stopped using Zapier"); }
+  runas (Sam) { AccessChange.Deactivate(Zapier(), "We stopped using Zapier"); }
   Assert.Equal("HTTP 401", Caller(first.Key));
   Assert.Equal("HTTP 401", Caller(second.Key));
   runas (Sam) {
     Assert.Equal(0, ApiKey.Count(k => k.RevokedAt == null));
-    Assert.Equal(0, IntegrationLines().Count);
-    Assert.False(IntegrationLines(withInactive: true)[0].Active);
+    Assert.Equal(0, Integration.Lines().Count);
+    Assert.False(Integration.Lines(withInactive: true)[0].Active);
   }
 }
 
@@ -133,10 +133,10 @@ void deactivating_an_integration_revokes_its_keys() {
 [Test(Team)]
 void an_integration_does_not_count_as_the_admin_the_app_must_keep() {
   runas (Sam) {
-    RevokeRole(Person("ari@desk.test"), AppRole.Admin);
-    AddIntegration("Robot", AppRole.Admin);
+    AccessChange.RevokeRole(Person("ari@desk.test"), AppRole.Admin);
+    Integration.Register("Robot", AppRole.Admin);
     Assert.Contains("needs at least one active",
-                    Assert.Throws<ValidationException>(() => RevokeRole(Person("sam@desk.test"), AppRole.Admin)).Message);
+                    Assert.Throws<ValidationException>(() => AccessChange.RevokeRole(Person("sam@desk.test"), AppRole.Admin)).Message);
   }
 }
 
@@ -144,15 +144,15 @@ void an_integration_does_not_count_as_the_admin_the_app_must_keep() {
 // integration's — a program a team depends on does not stop because somebody left.
 [Test(Team)]
 void an_integration_keeps_working_when_its_owner_is_deactivated() {
-  IssuedApiKey issued = new IssuedApiKey();
+  ApiKey.Issued issued = new ApiKey.Issued();
   runas (Ari) {
-    var zapier = AddIntegration("Zapier", AppRole.Agent);
-    issued = IssueApiKey(zapier, "Web form");
+    var zapier = Integration.Register("Zapier", AppRole.Agent);
+    issued = ApiKey.Issue(zapier, "Web form");
   }
-  runas (Sam) { Deactivate(Person("ari@desk.test"), "Left the company"); }
+  runas (Sam) { AccessChange.Deactivate(Person("ari@desk.test"), "Left the company"); }
   Assert.Contains("@integrations.invalid", Caller(issued.Key));
   runas (Sam) {
-    var line = IntegrationLines()[0];
+    var line = Integration.Lines()[0];
     Assert.Equal("Ari", line.Owner);
     Assert.False(line.OwnerActive);
     Assert.Equal(1, line.Keys);
@@ -165,28 +165,28 @@ void an_integration_keeps_working_when_its_owner_is_deactivated() {
 // account, to another integration, or to the person who already answers for it.
 [Test(Team)]
 void a_people_manager_reassigns_an_integration_whose_owner_left_and_the_trail_records_it() {
-  IssuedApiKey issued = new IssuedApiKey();
+  ApiKey.Issued issued = new ApiKey.Issued();
   runas (Ari) {
-    var made = AddIntegration("Zapier", AppRole.Agent);
-    issued = IssueApiKey(made, "Web form");
+    var made = Integration.Register("Zapier", AppRole.Agent);
+    issued = ApiKey.Issue(made, "Web form");
   }
-  runas (Sam) { Deactivate(Person("ari@desk.test"), "Left the company"); }
+  runas (Sam) { AccessChange.Deactivate(Person("ari@desk.test"), "Left the company"); }
   var zapier = Zapier();
-  runas (Ada) { Assert.Denied(() => ReassignIntegration(zapier, Person("ada@desk.test"))); }
-  runas (ZapierAccount) { Assert.Denied(() => ReassignIntegration(zapier, Person("mo@desk.test"))); }
+  runas (Ada) { Assert.Denied(() => zapier.Reassign(Person("ada@desk.test"))); }
+  runas (ZapierAccount) { Assert.Denied(() => zapier.Reassign(Person("mo@desk.test"))); }
   runas (Sam) {
     Assert.Equal("That account is deactivated — choose an active person to own the integration.",
-                 Assert.Throws<ValidationException>(() => ReassignIntegration(zapier, Person("ari@desk.test"))).Message);
+                 Assert.Throws<ValidationException>(() => zapier.Reassign(Person("ari@desk.test"))).Message);
     Assert.Equal("An integration is answered for by a person — choose who owns it.",
-                 Assert.Throws<ValidationException>(() => ReassignIntegration(zapier, zapier)).Message);
-    ReassignIntegration(zapier, Person("sam@desk.test"), "Ari left — I look after the web form now");
+                 Assert.Throws<ValidationException>(() => zapier.Reassign(zapier)).Message);
+    zapier.Reassign(Person("sam@desk.test"), "Ari left — I look after the web form now");
     Assert.Equal("Sam already answers for Zapier.",
-                 Assert.Throws<ValidationException>(() => ReassignIntegration(Zapier(), Person("sam@desk.test"))).Message);
+                 Assert.Throws<ValidationException>(() => Zapier().Reassign(Person("sam@desk.test"))).Message);
     Assert.Equal("Sam", Integration.Single(i => i.DisplayName == "Zapier").Owner.DisplayName);
-    var line = IntegrationLines()[0];
+    var line = Integration.Lines()[0];
     Assert.Equal("Sam", line.Owner);
     Assert.True(line.OwnerActive);
-    var trail = AccessTrail();
+    var trail = AccessChange.Trail();
     Assert.Equal("Gave the integration “Zapier” to Sam", trail[0].What);
     Assert.Equal("Sam", trail[0].By);
     Assert.Equal("Ari left — I look after the web form now", trail[0].Reason);
@@ -242,8 +242,8 @@ string AcmeFeedKey() {
   var acme = CustomerNamed("Acme");
   string key = "";
   runas (Sam) {
-    var feed = AddIntegration("Acme feed", AppRole.Agent, organization: acme, reason: "Acme's tickets arrive by API");
-    key = IssueApiKey(feed, "Ticket feed").Key;
+    var feed = Integration.Register("Acme feed", AppRole.Agent, organization: acme, reason: "Acme's tickets arrive by API");
+    key = ApiKey.Issue(feed, "Ticket feed").Key;
   }
   return key;
 }
@@ -324,8 +324,8 @@ void an_integration_added_to_one_organisation_holds_no_app_role() {
   var acmeKey = AcmeFeedKey();
   string deskKey = "";
   runas (Sam) {
-    var desk = AddIntegration("Desk robot", AppRole.Agent);
-    deskKey = IssueApiKey(desk, "Robot").Key;
+    var desk = Integration.Register("Desk robot", AppRole.Agent);
+    deskKey = ApiKey.Issue(desk, "Robot").Key;
     var feed = Integration.Single(i => i.DisplayName == "Acme feed");
     Assert.Equal(0, RoleGrant.Count(g => g.Member == feed));
     Assert.Equal(1, Membership.Count(m => m.Member == feed));
@@ -343,16 +343,16 @@ void a_role_is_given_to_an_integration_only_where_the_app_says_it_is_held() {
   TwoCustomers();
   var acme = CustomerNamed("Acme");
   // Ada holds Agent in Acme and reads it — and still may not give Acme an integration: that is a people manager's.
-  runas (Sam) { GrantInOrganization(acme, Person("ada@desk.test"), AppRole.Agent); }
-  runas (Ada) { Assert.Denied(() => AddIntegration("Mine", AppRole.Agent, organization: acme)); }
+  runas (Sam) { AccessChange.GrantInOrganization(acme, Person("ada@desk.test"), AppRole.Agent); }
+  runas (Ada) { Assert.Denied(() => Integration.Register("Mine", AppRole.Agent, organization: acme)); }
   runas (Sam) {
     Assert.Equal("That role is held across the app, not inside an organisation.",
-                 Assert.Throws<ValidationException>(() => AddIntegration("Acme admin", AppRole.Admin, organization: acme)).Message);
+                 Assert.Throws<ValidationException>(() => Integration.Register("Acme admin", AppRole.Admin, organization: acme)).Message);
     Assert.Equal("That role is held only inside an organisation — say which organisation the integration holds it in.",
-                 Assert.Throws<ValidationException>(() => AddIntegration("Team robot", AppRole.TeamLead)).Message);
+                 Assert.Throws<ValidationException>(() => Integration.Register("Team robot", AppRole.TeamLead)).Message);
     Assert.Equal(0, Integration.Count());
     Assert.Equal(0, AccessChange.Count(c => c.Kind == AccessChangeKind.IntegrationAdded));
-    var lead = AddIntegration("Acme lead", AppRole.TeamLead, organization: acme);
+    var lead = Integration.Register("Acme lead", AppRole.TeamLead, organization: acme);
     Assert.True(HoldsIn(lead, acme, AppRole.TeamLead));
     Assert.Equal(0, RoleGrant.Count(g => g.Member == lead));
   }
@@ -367,10 +367,10 @@ void adding_an_integration_to_an_organisation_is_recorded_naming_it() {
     var added = AccessChange.Single(c => c.Kind == AccessChangeKind.IntegrationAdded);
     Assert.Equal("Acme", added.Organization!.Name);
     Assert.Equal("Acme feed", added.Integration!.DisplayName);
-    var trail = AccessTrail();
+    var trail = AccessChange.Trail();
     Assert.Equal("Added the integration “Acme feed” as Agent at Acme, owned by Sam", trail[1].What);
     Assert.Equal("Acme's tickets arrive by API", trail[1].Reason);
-    Assert.Equal("Agent at Acme", IntegrationLines()[0].Roles);
+    Assert.Equal("Agent at Acme", Integration.Lines()[0].Roles);
   }
 }
 
@@ -389,13 +389,13 @@ void an_integration_added_with_no_role_does_nothing_until_it_is_given_one() {
   string relayKey = "";
   string moKey = "";
   runas (Sam) {
-    var relay = AddIntegration("Relay", reason: "The desk gives it its role");
+    var relay = Integration.Register("Relay", reason: "The desk gives it its role");
     Assert.Equal("Sam", relay.Owner.DisplayName);
     Assert.Equal(0, RoleGrant.Count(g => g.Member == relay));
     Assert.Equal(0, Membership.Count(m => m.Member == relay));
     Assert.Equal(0, MembershipRole.Count(r => r.Membership.Member == relay));
-    relayKey = IssueApiKey(relay, "Relay feed").Key;
-    moKey = IssueApiKey(Person("mo@desk.test"), "Mo's script").Key;
+    relayKey = ApiKey.Issue(relay, "Relay feed").Key;
+    moKey = ApiKey.Issue(Person("mo@desk.test"), "Mo's script").Key;
   }
   // The key is accepted: the caller is the integration.
   Assert.Contains("@integrations.invalid", Caller(relayKey));
@@ -419,14 +419,14 @@ void an_integration_added_with_no_role_does_nothing_until_it_is_given_one() {
     Assert.Equal(AccessChangeKind.ApiKeyIssued, AccessChange.Single().Kind);
     Assert.Denied(() => { new CustomerTicket { Customer = acme, Title = "Into Acme" }; UnitOfWork.Commit(); });
     Assert.Denied(() => { new DeskNotice { Text = "From the relay" }; UnitOfWork.Commit(); });
-    Assert.Denied(() => AddIntegration("Its own", owner: Person("mo@desk.test")));
+    Assert.Denied(() => Integration.Register("Its own", owner: Person("mo@desk.test")));
   }
   runas (Sam) {
     Assert.Equal(2, CustomerTicket.Count());
     Assert.Equal(1, DeskNotice.Count());
     Assert.Equal(1, Integration.Count());
     // Given a role, it reads what the role admits.
-    GrantRole(Integration.Single(i => i.DisplayName == "Relay"), AppRole.Agent, "It reads the desk's notices");
+    AccessChange.GrantRole(Integration.Single(i => i.DisplayName == "Relay"), AppRole.Agent, "It reads the desk's notices");
   }
   Assert.Equal(1, Total(Api.Get("/api/rest/v1/team/entities/DeskNotice", apiKey: relayKey)));
   Assert.Equal(0, Total(Api.Get("/api/rest/v1/team/entities/DeskNotice", apiKey: moKey)));
@@ -439,23 +439,23 @@ void an_integration_added_with_no_role_is_recorded_and_listed_as_holding_none() 
   TwoCustomers();
   var acme = CustomerNamed("Acme");
   runas (Sam) {
-    var relay = AddIntegration("Relay", reason: "The desk gives it its role");
+    var relay = Integration.Register("Relay", reason: "The desk gives it its role");
     var added = AccessChange.Single(c => c.Kind == AccessChangeKind.IntegrationAdded);
     Assert.Equal(AccessChangeState.Applied, added.State);
     Assert.True(added.Role == null);
     Assert.Equal("Relay", added.Integration!.DisplayName);
-    var trail = AccessTrail();
+    var trail = AccessChange.Trail();
     Assert.Equal("Added the integration “Relay” with no role, owned by Sam", trail[0].What);
     Assert.Equal("The desk gives it its role", trail[0].Reason);
-    var line = IntegrationLines()[0];
+    var line = Integration.Lines()[0];
     Assert.Equal("", line.Roles);
     Assert.False(line.HoldsRole);
     Assert.Equal("Say which role the integration holds in that organisation — or leave the organisation out to add it holding no role.",
-                 Assert.Throws<ValidationException>(() => AddIntegration("Acme relay", organization: acme)).Message);
+                 Assert.Throws<ValidationException>(() => Integration.Register("Acme relay", organization: acme)).Message);
     Assert.Equal(1, Integration.Count());
     Assert.Equal(1, AccessChange.Count(c => c.Kind == AccessChangeKind.IntegrationAdded));
-    GrantRole(relay, AppRole.Agent);
-    var given = IntegrationLines()[0];
+    AccessChange.GrantRole(relay, AppRole.Agent);
+    var given = Integration.Lines()[0];
     Assert.Equal("Agent", given.Roles);
     Assert.True(given.HoldsRole);
   }
@@ -473,9 +473,9 @@ void an_integrations_key_use_is_read_by_its_owner_and_its_customers_lead_and_nob
   var acme = CustomerNamed("Acme");
   var ownedKey = "";
   runas (Sam) {
-    var zapier = AddIntegration("Zapier", AppRole.Agent, owner: Ada, reason: "Tickets from the web form");
-    ownedKey = IssueApiKey(zapier, "Web form").Key;
-    GrantInOrganization(acme, Mo, AppRole.TeamLead, "leads Acme");
+    var zapier = Integration.Register("Zapier", AppRole.Agent, owner: Ada, reason: "Tickets from the web form");
+    ownedKey = ApiKey.Issue(zapier, "Web form").Key;
+    AccessChange.GrantInOrganization(acme, Mo, AppRole.TeamLead, "leads Acme");
   }
   Assert.Contains("@integrations.invalid", Caller(ownedKey));
   Assert.Contains("@integrations.invalid", Caller(feedKey));
@@ -505,7 +505,7 @@ void a_suspended_lead_reads_no_key_use_of_the_customers_integration() {
   TwoCustomers();
   var feedKey = AcmeFeedKey();
   var acme = CustomerNamed("Acme");
-  runas (Sam) { GrantInOrganization(acme, Mo, AppRole.TeamLead, "leads Acme"); }
+  runas (Sam) { AccessChange.GrantInOrganization(acme, Mo, AppRole.TeamLead, "leads Acme"); }
   Assert.Contains("@integrations.invalid", Caller(feedKey));
   runas (Mo) { Assert.NotNull(Integration.Single(i => i.DisplayName == "Acme feed").ApiKeyUsedAt); }
   runas (Sam) {

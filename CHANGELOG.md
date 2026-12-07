@@ -1,5 +1,54 @@
 # Osysharp.UserManagement — changes
 
+## 1.0.0
+- Code is grouped where a reader looks for it: every change to somebody's access is made through `AccessChange`
+  (`AccessChange.GrantRole(…)`, `AccessChange.Deactivate(…)`, `AccessChange.Record(…)`, `AccessChange.Trail(…)`, a change's
+  own `change.Describe()`), API keys through `ApiKey` (`ApiKey.Issue(…)`, `key.Revoke(…)`, `ApiKey.Issued`), integrations through
+  `Integration` (`Integration.Register(…)`, `integration.Reassign(…)`), and the people list through `PeopleDirectory`
+  (`PeopleDirectory.Rows(…)`). Names say what they do without a query verb (`AddIntegration` → `Integration.Register`,
+  `AddToOrganization` → `AccessChange.EnrolInOrganization`, `RemoveFromOrganization` → `AccessChange.TakeOutOfOrganization`).
+- `ThrowIfRefused`, the 0.13 name kept for old code, is removed.
+- No longer public, the package's own: `AccessProblem(…)`, `Ago(…)`, `ApiKeyProblem(…)`, `AppRuleRefusal(…)`, `ApplyKeyIssued(…)`, `EndPresenceAfter(…)`, `ExpireOnTheHour(…)`, `ExpireStaleAccessChanges(…)`, `ExpiredRefusal(…)`, `IssueSealed(…)`, `MakeIntegration(…)`, `NewIntegrationAddress(…)`, `NotListed(…)`, `OrganizationRolesOf(…)`, `PeopleGrantsOf(…)`, `PeopleMembershipsOf(…)`, `PersonInitials(…)`, `ReassignProblem(…)`, `RecordCellsOf(…)`, `RecordKeyChange(…)`, `RoleTone(…)`, `RolesOf(…)`, `TakeEveryKeyOff(…)`, `TakeKeyOff(…)`, `TellExpired(…)`, `ThrowUnlessApplied(…)`, `WaitedTooLong(…)`, `RecordAccessChange(…)` (now the internal `AccessChange.Record`), `ApplyAccessChange(…)` (now the internal `AccessChange.Apply`), `Everybody(…)` (the 0.7.0 two-argument form is removed), `NameOf(…)`, the mail component `AccessChangeExpiredMail`.
+- Grouped into classes (`osy restructure`). Calls move:
+  - `AccessChangeClockSkewAtMost()` → `AccessChange.ClockSkewAtMost()`
+  - `AccessChangeWaitsAtMost()` → `AccessChange.WaitsAtMost()`
+  - `AccessEvent` → `AccessChange.TrailEvent` (a class)
+  - `AccessTrail(…)` → `AccessChange.Trail(…)`
+  - `AccessTrailMost()` → `AccessChange.TrailMost()`
+  - `AddIntegration(…)` → `Integration.Register(…)`
+  - `AddToOrganization(…)` → `AccessChange.EnrolInOrganization(…)`
+  - `AddressChangeAct(…)` → `AccessChange.AddressChangeAct(…)`
+  - `ApiKeyLine` → `ApiKey.Line` (a class)
+  - `ApiKeyLines(…)` → `ApiKey.Lines(…)`
+  - `ChangeAddress(…)` → `AccessChange.ChangeAddress(…)`
+  - `Deactivate(…)` → `AccessChange.Deactivate(…)`
+  - `Describe(c)` → `c.Describe()`
+  - `GrantInOrganization(…)` → `AccessChange.GrantInOrganization(…)`
+  - `GrantRole(…)` → `AccessChange.GrantRole(…)`
+  - `IntegrationLines(…)` → `Integration.Lines(…)`
+  - `IssueApiKey(…)` → `ApiKey.Issue(…)`
+  - `IssueApiKeySealedFor(…)` → `ApiKey.IssueSealedFor(…)`
+  - `IssueApiKeySealedForAsActor(…)` → `ApiKey.IssueSealedForAsActor(…)`
+  - `IssuedApiKey` → `ApiKey.Issued` (a class)
+  - `IssuedSealedApiKey` → `ApiKey.IssuedSealed` (a class)
+  - `KeyHolders()` → `Integration.KeyHolders()`
+  - `KeyToolSets()` → `ApiKey.ToolSets()`
+  - `MayInvitePeople()` → `PeopleDirectory.MayInvitePeople()`
+  - `PeopleList(…)` → `PeopleDirectory.Rows(…)`
+  - `PeopleShown()` → `PeopleDirectory.PeopleShown()`
+  - `PersonDetailOf(…)` → `PeopleDirectory.PersonDetailOf(…)`
+  - `Reactivate(…)` → `AccessChange.Reactivate(…)`
+  - `ReassignIntegration(integration, …)` → `integration.Reassign(…)`
+  - `RemoveFromOrganization(…)` → `AccessChange.TakeOutOfOrganization(…)`
+  - `ResetSecondFactor(…)` → `AccessChange.ResetSecondFactor(…)`
+  - `RevokeApiKey(key, …)` → `key.Revoke(…)`
+  - `RevokeInOrganization(…)` → `AccessChange.RevokeInOrganization(…)`
+  - `RevokeRole(…)` → `AccessChange.RevokeRole(…)`
+  - `SignOutEverywhere(…)` → `AccessChange.SignOutEverywhere(…)`
+  - `SignedInWhen(…)` → `PeopleDirectory.SignedInWhen(…)`
+- Published tools, actions and actors keep their names: what calls them by name is unchanged.
+- A project moves when it bumps the kit: `use Osysharp.UserManagement@1;`, then the calls above.
+
 ## 0.19.0
 - `IssueApiKeySealedFor(person, name, to:, kind:, why:, reason:, tools:, expiresIn:)`: a people manager issues a key SEALED
   (fcs1) for a host row whose entity declares `[SealRecipient]` (`to:` is an `Entity`), through

@@ -278,9 +278,9 @@ void an_integration_whose_owner_left_is_marked_and_a_manager_reassigns_it() {
   runas (Sam) {
     ari = User.Single(u => u.Email == "ari@desk.test");
     sam = User.Single(u => u.Email == "sam@desk.test");
-    var zapier = AddIntegration("Zapier", AppRole.Agent, owner: ari!);
-    IssueApiKey(zapier, "Web form");
-    Deactivate(ari!, "Left the company");
+    var zapier = Integration.Register("Zapier", AppRole.Agent, owner: ari!);
+    ApiKey.Issue(zapier, "Web form");
+    AccessChange.Deactivate(ari!, "Left the company");
   }
   Ui.Viewport(1440, 900);
   Ui.SignInAs(Sam);
@@ -298,5 +298,5 @@ void an_integration_whose_owner_left_is_marked_and_a_manager_reassigns_it() {
   Assert.Cell("Zapier", "Owner", "Sam Okafor");
   Assert.Hidden("Owner deactivated");
   Assert.Cell("Zapier", "Keys", "1");
-  runas (Sam) { Assert.Equal("Gave the integration “Zapier” to Sam Okafor", AccessTrail()[0].What); }
+  runas (Sam) { Assert.Equal("Gave the integration “Zapier” to Sam Okafor", AccessChange.Trail()[0].What); }
 }

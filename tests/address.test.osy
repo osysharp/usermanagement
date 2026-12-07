@@ -1,5 +1,5 @@
-// A manager moves somebody's sign-in address (`ChangeAddress`): only present, only with a reason, recorded from and to — and
-// the new address is trusted only once it is proven (Osysharp.UserAccounts' `AskAddressFor`).
+// A manager moves somebody's sign-in address (`AccessChange.ChangeAddress`): only present, only with a reason, recorded from and to — and
+// the new address is trusted only once it is proven (Osysharp.UserAccounts' `AddressChangeRequest.AskAddressFor`).
 // SECURITY-INVARIANT(people-an-address-change-needs-the-manager-present),
 // SECURITY-INVARIANT(accounts-an-asked-address-is-trusted-only-once-proven).
 
@@ -19,7 +19,7 @@ void AddressTeam() {
 
 principal AddrLee => User.Single(u => u.Email == "lee@addr.test");
 
-/// What a manager recording the change by hand would be — past `ChangeAddress`, and so past its presence.
+/// What a manager recording the change by hand would be — past `AccessChange.ChangeAddress`, and so past its presence.
 void AddrRecordDirectly(User kim, string why) {
   new AccessChange { Person = kim, By = User.Single(u => u.Email == "lee@addr.test"), Kind = AccessChangeKind.AddressChanged, Reason = why,
                      NewAddress = "kim@addr.test" };
@@ -30,7 +30,7 @@ void AddrRecordDirectly(User kim, string why) {
 void an_address_change_needs_presence_and_is_recorded_from_and_to() {
   var key = "";
   runas (AuthBootstrap) {
-    key = NewSecondFactorSetup("lee@addr.test").Key;
+    key = Accounts.NewSecondFactorSetup("lee@addr.test").Key;
     EnableSecondFactor("lee@addr.test", "correct-horse-7", key, Totp.Code(key));
   }
   UnitOfWork.Commit();
@@ -38,12 +38,12 @@ void an_address_change_needs_presence_and_is_recorded_from_and_to() {
   runas (AddrLee) {
     var kim = User.Single(u => u.Email == "kim@addr.tset");
     // No presence: refused, nothing recorded — and no direct record past the function either.
-    Assert.Contains("Confirm it's you first", Assert.Throws<NotAuthorized>(() => ChangeAddress(kim, "kim@addr.test", why, "")).Message);
+    Assert.Contains("Confirm it's you first", Assert.Throws<NotAuthorized>(() => AccessChange.ChangeAddress(kim, "kim@addr.test", why, "")).Message);
     Assert.Denied(() => AddrRecordDirectly(kim, why));
     Assert.False(AccessChange.Any(c => c.Kind == AccessChangeKind.AddressChanged));
     // Present: by her password and the authenticator's current code, for this person and this address.
-    var proof = ProvePresence(AddressChangeAct(kim, "kim@addr.test"), "", "", "correct-horse-7", Totp.Code(key, DateTime.UtcNow.AddSeconds(30)));
-    ChangeAddress(kim, "kim@addr.test", why, proof);
+    var proof = Osysharp.UserAccounts.PresenceProof.Issue(AccessChange.AddressChangeAct(kim, "kim@addr.test"), "", "", "correct-horse-7", Totp.Code(key, DateTime.UtcNow.AddSeconds(30)));
+    AccessChange.ChangeAddress(kim, "kim@addr.test", why, proof);
     var made = AccessChange.Single(c => c.Kind == AccessChangeKind.AddressChanged);
     Assert.Equal("kim@addr.tset", made.OldAddress);
     Assert.Equal("kim@addr.test", made.NewAddress);

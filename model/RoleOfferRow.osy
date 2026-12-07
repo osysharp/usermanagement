@@ -1,0 +1,22 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// One role in "Add role": what the app calls it and what it is for — and "Held" with a way to take it away, or Add.
+[Composable, Part]
+internal component RoleOfferRow(RoleOffer offer, Action onAdd, Action onRemove) {
+  variants { base { BorderBW = 1; Border = Colors.RowLine; } }
+  render {
+    Row(gap: 3, align: Align.Center, px: 3, py: 2, role: UiRole.ListItem, label: offer.Label) {
+      Stack(gap: 0, grow: 1, minW: "0") {
+        Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+          Text(offer.Label, fontSize: FontSize.Label, fontWeight: FontWeight.Medium);
+          if (offer.Held) { Badge("Held", tone: Tone.Success); }
+        }
+        if (offer.Description != "") { Text(offer.Description, fontSize: FontSize.Caption, color: Colors.MetaText, wordBreak: WordBreak.BreakWord); }
+      }
+      if (offer.Held) { DangerButton("Remove", onRemove, "Remove " + offer.Label); }
+      else { Button("Add", onPress: onAdd, size: Size.Sm, announceAs: "Add " + offer.Label); }
+    }
+  }
+}

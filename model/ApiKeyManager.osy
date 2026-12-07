@@ -1,13 +1,13 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+
 // The API keys page — every key in use, whose it is, what it is for, who issued it and when it was last used; issuing
 // one (shown once, with a copy button) and revoking one. Set in Osysharp.Ui's settings vocabulary like the people list.
 //
 // ⚑ NOTHING HERE READS A KEY BACK. A key is shown once, in the moment it is issued, to the manager who issued it; after
 //   that its last four characters are what tell two apart.
-
-namespace Osysharp.UserManagement;
-
-using Osysharp.Identity;
-using Osysharp.Ui;
 
 /// The keys, issuing one and revoking one, and the integrations that hold them. In a test: `Ui.Click("Issue a key")`,
 /// `Ui.Select("For", ada)`, `Ui.Fill("What it is for", "Nightly export")`, (on an app with a tool server) `Ui.Click("planner")`
@@ -17,8 +17,8 @@ using Osysharp.Ui;
 /// `Ui.Click("Reassign it")`.
 [Composable]
 public component ApiKeyManager() {
-  List<ApiKeyLine> lines = [];
-  List<ApiKeyLine> revoked = [];
+  List<ApiKey.Line> lines = [];
+  List<ApiKey.Line> revoked = [];
   List<Principal> holders = [];
   bool showRevoked = false;
   string notice = "";
@@ -26,7 +26,7 @@ public component ApiKeyManager() {
   bool issuing = false;
   Principal? forWhom = null;
   string name = "";
-  // The tool sets a key may be issued for here (`KeyToolSets()`), and those ticked: none ticked = a key for everything its holder may.
+  // The tool sets a key may be issued for here (`ApiKey.ToolSets()`), and those ticked: none ticked = a key for everything its holder may.
   List<string> toolSets = [];
   List<string> chosenSets = [];
   string problem = "";
@@ -75,9 +75,9 @@ public component ApiKeyManager() {
     loadProblem = "";
     try {
       var now = DateTime.UtcNow;
-      lines = ApiKeyLines(now);
-      revoked = ApiKeyLines(now, withRevoked: true).Where(l => l.Revoked).ToList();
-      integrations = IntegrationLines();
+      lines = ApiKey.Lines(now);
+      revoked = ApiKey.Lines(now, withRevoked: true).Where(l => l.Revoked).ToList();
+      integrations = Integration.Lines();
     } catch (Exception ex) { loadProblem = ex.Message; }
     loaded = true;
   }
@@ -93,8 +93,8 @@ public component ApiKeyManager() {
     addProblem = "";
     try {
       if (integrationRole == null && !integrationNoRole) { addProblem = "Choose what it may do — the role it acts with, or no role yet."; return; }
-      var made = integrationNoRole ? AddIntegration(integrationName) : AddIntegration(integrationName, integrationRole!.Role!.Value);
-      var issued = IssueApiKey(made, integrationName);
+      var made = integrationNoRole ? Integration.Register(integrationName) : Integration.Register(integrationName, integrationRole!.Role!.Value);
+      var issued = ApiKey.Issue(made, integrationName);
       key = issued.Key;
       keyFor = made.DisplayName + " — " + integrationName.Trim();
       notice = "";
@@ -106,7 +106,7 @@ public component ApiKeyManager() {
   action StopSwitchOff() { switchingOff = Guid.Empty; }
   // Whoever answers for it can be anyone active on the people list — a person, never another integration.
   action AskReassign(IntegrationLine line) {
-    owners = KeyHolders().Where(p => !(p is Integration)).ToList();
+    owners = Integration.KeyHolders().Where(p => !(p is Integration)).ToList();
     reassigning = line.Id; reassigningName = line.Name; reassigningFrom = line.Owner;
     newOwner = null; reassignReason = ""; reassignProblem = "";
   }
@@ -115,7 +115,7 @@ public component ApiKeyManager() {
     reassignProblem = "";
     try {
       if (newOwner == null) { reassignProblem = "Choose who answers for it from now on."; return; }
-      ReassignIntegration(Integration.Single(i => i.Id == reassigning), newOwner!, reassignReason);
+      Integration.Single(i => i.Id == reassigning).Reassign(newOwner!, reassignReason);
       notice = reassigningName + " is now answered for by " + HolderName(newOwner!) + ". Its keys go on working.";
       reassigning = Guid.Empty;
       Load();
@@ -123,15 +123,15 @@ public component ApiKeyManager() {
   }
   action SwitchOff() {
     try {
-      Deactivate(Integration.Single(i => i.Id == switchingOff));
+      AccessChange.Deactivate(Integration.Single(i => i.Id == switchingOff));
       notice = switchingOffName + " is switched off — every key it held is refused from now on.";
       switchingOff = Guid.Empty;
       Load();
     } catch (Exception ex) { notice = ex.Message; switchingOff = Guid.Empty; }
   }
   action StartIssue() {
-    holders = KeyHolders();
-    toolSets = KeyToolSets();
+    holders = Integration.KeyHolders();
+    toolSets = ApiKey.ToolSets();
     chosenSets = [];
     forWhom = null;
     name = ""; problem = ""; issuing = true;
@@ -145,7 +145,7 @@ public component ApiKeyManager() {
     problem = "";
     try {
       if (forWhom == null) { problem = "Choose who the key is for."; return; }
-      var made = IssueApiKey(forWhom!, name, "", string.Join(",", chosenSets));
+      var made = ApiKey.Issue(forWhom!, name, "", string.Join(",", chosenSets));
       key = made.Key;
       keyFor = HolderName(forWhom!) + " — " + name.Trim();
       notice = "";
@@ -155,7 +155,7 @@ public component ApiKeyManager() {
   }
   action DoneWithKey() { key = ""; keyFor = ""; copied = false; }
   action CopyKey() { Clipboard.Copy(key); copied = true; }
-  action AskRevoke(ApiKeyLine line) {
+  action AskRevoke(ApiKey.Line line) {
     revoking = line.Id;
     revokingName = "“" + line.Name + "”";
     revokingWhose = line.Ending + " of " + line.Holder;
@@ -164,7 +164,7 @@ public component ApiKeyManager() {
   action StopRevoke() { revoking = Guid.Empty; }
   action Revoke() {
     try {
-      RevokeApiKey(ApiKey.Single(k => k.Id == revoking));
+      ApiKey.Single(k => k.Id == revoking).Revoke();
       notice = "Revoked " + revokingWords + " — a request that presents it is refused from now on.";
       revoking = Guid.Empty;
       Load();
@@ -183,7 +183,7 @@ public component ApiKeyManager() {
     return i.HoldsRole ? "A role this app does not list" : "Holds no role";
   }
   /// Whether a key acts as an integration that holds no role — accepted, and admitted by nothing that needs one.
-  bool ActsWithNoRole(ApiKeyLine line) { return integrations.Any(i => i.Id == line.HolderId && !i.HoldsRole); }
+  bool ActsWithNoRole(ApiKey.Line line) { return integrations.Any(i => i.Id == line.HolderId && !i.HoldsRole); }
 
   render {
     SettingsPage("API keys", description: "A key lets a program call this app's API — as an integration of its own, or as the person it was issued to — with exactly what its holder may do. It is shown once, when it is issued.") {
@@ -347,10 +347,4 @@ public component ApiKeyManager() {
       }
     }
   }
-}
-
-/// One tool set to tick on the issue form: the Ui kit's checkbox, holding its own tick, and telling the form each press.
-component ToolSetTick(string set, Action onToggle) {
-  bool ticked = false;
-  render { Checkbox(set, value: ticked, onToggle: onToggle); }
 }

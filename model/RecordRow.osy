@@ -1,0 +1,64 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Ui;
+
+/// One record of a `RecordTable`: its `values` in the columns' order, the one at `strong` what it is called. The slot
+/// is its action (a button), in the last column — under the values on a phone; `actions: false` for a table with none.
+/// `mark` is a badge beside the record's name and `note` a line under it: that a change was refused and why, that an
+/// owner has left. `faded` draws a record that no longer acts (a revoked key).
+[Composable, Part]
+component RecordRow(string[] columns, string[] values, string cols, int strong = 0, bool actions = true, string note = "",
+                    Tone noteTone = Tone.Default, string mark = "", Tone markTone = Tone.Default, bool faded = false) {
+  variants { base { BorderTW = 1; Border = Colors.RowLine; } }
+  render {
+    if (Layout.AtLeast(Tablet)) {
+      Box(display: Display.Grid, cols: cols, gap: 3, px: 3, py: 2, alignItems: Align.Center, w: "100%", role: UiRole.GridRow,
+          opacity: faded ? 0.75 : 1) {
+        foreach (var c in PeopleDirectory.RecordCellsOf(columns, values, strong)) {
+          if (c.First) {
+            Stack(gap: 0, role: UiRole.GridCell, minW: "0") {
+              Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap, minW: "0") {
+                Text(c.Text, fontSize: FontSize.Label, fontWeight: FontWeight.Medium, wordBreak: WordBreak.BreakWord, minW: "0");
+                if (mark != "") { Badge(mark, tone: markTone); }
+              }
+              if (note != "") {
+                Text(note, fontSize: FontSize.Caption, color: noteTone == Tone.Danger ? Colors.DangerInk : Colors.MetaText,
+                     wordBreak: WordBreak.BreakWord);
+              }
+            }
+          } else {
+            Row(role: UiRole.GridCell, minW: "0") {
+              Text(c.Text, fontSize: FontSize.Label, color: Colors.TextSecondary, wordBreak: WordBreak.BreakWord, minW: "0");
+            }
+          }
+        }
+        if (actions) { Row(role: UiRole.GridCell, justify: Justify.End, gap: 1, minW: "0") { Slot; } }
+      }
+    } else {
+      // A phone: the record's name first, whichever column it is, then its other values under it, each with its heading.
+      Stack(gap: 1, px: 3, py: 3, w: "100%", role: UiRole.ListItem, label: values[strong], opacity: faded ? 0.75 : 1) {
+        foreach (var c in PeopleDirectory.RecordCellsOf(columns, values, strong)) {
+          if (c.First) {
+            Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap, minW: "0") {
+              Text(c.Text, fontSize: FontSize.Label, fontWeight: FontWeight.Medium, wordBreak: WordBreak.BreakWord, minW: "0");
+              if (mark != "") { Badge(mark, tone: markTone); }
+            }
+            if (note != "") {
+              Text(note, fontSize: FontSize.Caption, color: noteTone == Tone.Danger ? Colors.DangerInk : Colors.MetaText,
+                   wordBreak: WordBreak.BreakWord);
+            }
+          }
+        }
+        foreach (var c in PeopleDirectory.RecordCellsOf(columns, values, strong)) {
+          if (!c.First && c.Text != "") {
+            Row(gap: 2, align: Align.Start, minW: "0") {
+              Text(c.Heading, fontSize: FontSize.Caption, color: Colors.MetaText, w: "104px", shrink: 0);
+              Text(c.Text, fontSize: FontSize.Label, color: Colors.TextSecondary, wordBreak: WordBreak.BreakWord, minW: "0");
+            }
+          }
+        }
+        if (actions) { Row(gap: 2, wrap: Wrapping.Wrap, pt: 1) { Slot; } }
+      }
+    }
+  }
+}

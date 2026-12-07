@@ -1,0 +1,607 @@
+# restructure.plan — Osysharp.UserManagement
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 113 declarations: 72 given a home (10 as instance members, 2 beside their type), 0 tied, 0 with no home, 41 stay.
+# names: 27 renamed, 2 need a name, 41 keep theirs.
+
+## dependents — 3 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/harbour        app
+../../admin               app
+../../demo/settings-area  app
+
+## docs — 2 pages read, 13 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/security/people-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/people-kit.md:49
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/people-kit.md:261
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/people-kit.md:293
+# left untouched, does not parse as Osy#: ../../Docs/reference/security/people-kit.md:408
+# left untouched, does not parse as Osy#: README.md:15
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:11: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:12: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:14: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:16: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:18: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:20: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:22: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:24: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:7: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:8: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Collaboration.osy:9: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:1130: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:1134: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:1250: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:231: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:235: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:239: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:240: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:241: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:243: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:244: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:246: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:247: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:249: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:251: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:499: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:917: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:921: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:925: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:12: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:14: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:16: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:1756: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:18: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:20: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2150: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:22: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:304: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:582: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:583: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:584: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:7: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:8: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:9: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:10: AccessEvent
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:12: AccessTrail
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:13: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:14: AccessEvent
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:24: AddIntegration
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:25: AddIntegration
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:28: AddIntegration
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:300: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:301: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:303: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:305: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:307: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:309: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:311: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:313: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:315: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:317: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:319: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:321: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:323: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:325: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:327: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:329: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:32: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:331: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:333: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:335: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:337: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:339: Describe
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:33: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:35: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:362: IssueApiKey
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:363: IssueApiKey
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:366: IssueApiKey
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:369: IssueApiKey
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:37: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:39: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:41: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:43: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:46: ApiKeyLines
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:47: ApiKeyLines
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:48: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:49: ApiKeyLine
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:510: PersonDetailOf
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:511: PersonDetailOf
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:516: PersonDetailOf
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:518: AccessEvent
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:51: ApiKeyLines
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:520: PersonDetailOf
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:522: AccessEvent
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:52: NameOf
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:53: ApiKeyLine
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:55: ApiKeyLines
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:56: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:57: ApiKeyLine
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:59: ApiKeyLines
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:60: ApiKeyLine
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:62: ApiKeyLines
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:64: ApiKeyLine
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:678: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:679: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:680: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:682: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:684: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:686: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:687: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:689: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:691: SignedInWhen
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:7: AccessTrail
+# ../../Apps/harbour/locales/ar.Osysharp.People.osy:8: AccessTrail
+# ../../Apps/harbour/locales/ar.Osysharp.Ui.osy:50: Ago
+# ../../Apps/harbour/locales/ar.Osysharp.Ui.osy:54: Ago
+# ../../Apps/harbour/locales/ar.osy:1213: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:11: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:12: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:14: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:16: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:18: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:20: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:22: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:24: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:7: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:8: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Collaboration.osy:9: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:1130: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:1134: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:1250: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:231: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:235: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:239: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:240: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:241: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:243: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:244: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:246: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:247: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:249: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:251: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:499: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:917: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:921: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:925: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:12: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:14: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:16: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:1756: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:18: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:20: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2150: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:22: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:304: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:582: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:583: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:584: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:7: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:8: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:9: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:10: AccessEvent
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:12: AccessTrail
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:13: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:14: AccessEvent
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:24: AddIntegration
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:25: AddIntegration
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:28: AddIntegration
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:300: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:301: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:303: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:305: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:307: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:309: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:311: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:313: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:315: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:317: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:319: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:321: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:323: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:325: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:327: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:329: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:32: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:331: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:333: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:335: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:337: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:339: Describe
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:33: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:35: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:362: IssueApiKey
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:363: IssueApiKey
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:366: IssueApiKey
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:369: IssueApiKey
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:37: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:39: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:41: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:43: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:46: ApiKeyLines
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:47: ApiKeyLines
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:48: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:49: ApiKeyLine
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:510: PersonDetailOf
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:511: PersonDetailOf
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:516: PersonDetailOf
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:518: AccessEvent
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:51: ApiKeyLines
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:520: PersonDetailOf
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:522: AccessEvent
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:52: NameOf
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:53: ApiKeyLine
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:55: ApiKeyLines
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:56: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:57: ApiKeyLine
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:59: ApiKeyLines
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:60: ApiKeyLine
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:62: ApiKeyLines
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:64: ApiKeyLine
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:678: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:679: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:680: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:682: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:684: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:686: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:687: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:689: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:691: SignedInWhen
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:7: AccessTrail
+# ../../Apps/harbour/locales/sv.Osysharp.People.osy:8: AccessTrail
+# ../../Apps/harbour/locales/sv.Osysharp.Ui.osy:44: Ago
+# ../../Apps/harbour/locales/sv.Osysharp.Ui.osy:48: Ago
+# ../../Apps/harbour/locales/sv.osy:1213: Ago
+# ../../Apps/harbour/model/inbox/setup.osy:77: Everybody
+# ../../Apps/harbour/model/notifications/notifications.osy:24: Everybody
+# ../../Apps/harbour/model/people/team.osy:122: Everybody
+# ../../Apps/harbour/model/people/team.osy:3: Everybody
+# ../../Apps/harbour/tests/sample-desk.test.osy:306: Everybody
+# ../../Docs/reference/security/people-kit.md:14: MayInvitePeople
+# ../../Docs/reference/security/people-kit.md:16: Deactivate
+# ../../Docs/reference/security/people-kit.md:16: GrantRole
+# ../../Docs/reference/security/people-kit.md:16: Reactivate
+# ../../Docs/reference/security/people-kit.md:16: ResetSecondFactor
+# ../../Docs/reference/security/people-kit.md:16: RevokeRole
+# ../../Docs/reference/security/people-kit.md:17: PeopleList
+# ../../Docs/reference/security/people-kit.md:17: SignOutEverywhere
+# ../../Docs/reference/security/people-kit.md:18: AddressChangeAct
+# ../../Docs/reference/security/people-kit.md:18: ChangeAddress
+# ../../Docs/reference/security/people-kit.md:21: AccessTrail
+# ../../Docs/reference/security/people-kit.md:21: IssueApiKey
+# ../../Docs/reference/security/people-kit.md:21: IssueApiKeySealedFor
+# ../../Docs/reference/security/people-kit.md:21: IssueApiKeySealedForAsActor
+# ../../Docs/reference/security/people-kit.md:21: PersonDetailOf
+# ../../Docs/reference/security/people-kit.md:21: RevokeApiKey
+# ../../Docs/reference/security/people-kit.md:22: AddIntegration
+# ../../Docs/reference/security/people-kit.md:23: IntegrationLines
+# ../../Docs/reference/security/people-kit.md:23: ReassignIntegration
+# ../../Docs/reference/security/people-kit.md:25: AddIntegration
+# ../../Docs/reference/security/people-kit.md:92: Deactivate
+# ../../admin/model/auth.osy:95: Everybody
+# ../../admin/model/infra/org-policy-exceptions.osy:684: Everybody
+# ../../admin/model/infra/zone-inventory.osy:842: Describe
+# ../../admin/tests/operator-two-step.test.osy:4: Everybody
+# ../../admin/tests/operator-two-step.test.osy:74: Everybody
+# ../../admin/tests/principals-ui.test.osy:317: Deactivate
+# README.md:61: Deactivate
+# model/Directory.osy:106: Everybody
+# model/Directory.osy:113: PeopleShown
+# model/Directory.osy:120: PeopleShown
+# model/Directory.osy:43: Everybody
+# model/Directory.osy:91: Everybody
+# model/People.osy:154: IssueApiKeySealedForAsActor
+# tests/app-rules.test.osy:130: AddIntegration
+# tests/app-rules.test.osy:83: GrantRole
+# tests/app-rules.test.osy:83: RevokeRole
+# tests/model/app.osy:31: Everybody
+# tests/pages.test.osy:53: Reactivate
+
+## homes — name, kind, home, as; why; how many references name it
+AccessChangeClockSkewAtMost  function  -> AccessChange        static              # its users · 2 references in 1 file
+AccessChangeWaitsAtMost      function  -> AccessChange        static              # its users · 2 references in 1 file
+AccessEvent                  class     -> AccessChange        nested class        # pinned · 7 references in 2 files
+AccessProblem                function  -> Integration         static              # names it most · 6 references in 3 files
+AccessTrail                  function  -> AccessChange        static              # returns its type · 10 references in 6 files
+AccessTrailMost              function  -> AccessChange        static              # pinned · 1 reference in 1 file
+AddIntegration               function  -> Integration         static              # returns its type · 38 references in 8 files
+AddIntegrationHolding        function  -> Integration         static              # its one caller · 2 references in 1 file
+AddToOrganization            function  -> AccessChange        static              # returns its type · 4 references in 2 files
+AddressChangeAct             function  -> AccessChange        static              # its users · 5 references in 4 files
+Ago                          function  -> ApiKey              static              # its users · 2 references in 1 file
+ApiKeyLine                   class     -> ApiKey              nested class        # its users · 9 references in 4 files
+ApiKeyLines                  function  -> ApiKey              static              # returns its type · 4 references in 3 files
+ApiKeyProblem                function  -> AccessChange        instance (change)   # first parameter · 1 reference in 1 file
+AppRuleRefusal               function  -> AccessChange        static              # its users · 1 reference in 1 file
+ApplyAccessChange            function  -> AccessChange        static              # first parameter · 1 reference in 1 file
+ApplyKeyIssued               function  -> AccessChange        instance (change)   # first parameter · 1 reference in 1 file
+ChangeAddress                function  -> AccessChange        static              # named in AccessChange's security · 10 references in 4 files
+Deactivate                   function  -> AccessChange        static              # returns its type · 16 references in 10 files
+Describe                     function  -> AccessChange        instance (c)        # first parameter · 9 references in 4 files
+EndPresenceAfter             function  -> AccessChange        instance (change)   # first parameter · 1 reference in 1 file
+Everybody                    function  -> PeopleDirectory     static              # pinned · 2 references in 2 files
+ExpireOnTheHour              function  -> AccessChangeSweep   static              # pinned · used by [On] AccessChangeSweepDue
+ExpireStaleAccessChanges     function  -> AccessChange        static              # names it most · 1 reference in 1 file
+ExpiredRefusal               function  -> AccessChange        static              # its users · 1 reference in 1 file
+GrantInOrganization          function  -> AccessChange        static              # returns its type · 7 references in 3 files
+GrantRole                    function  -> AccessChange        static              # returns its type · 31 references in 11 files
+IntegrationLines             function  -> Integration         static              # pinned · 12 references in 4 files
+IssueApiKey                  function  -> ApiKey              static              # returns its type · 39 references in 10 files
+IssueApiKeySealedFor         function  -> ApiKey              static              # returns its type · 2 references in 1 file
+IssueApiKeySealedForAsActor  function  -> ApiKey              static              # returns its type · 3 references in 1 file
+IssueSealed                  function  -> ApiKey              static              # returns its type · 2 references in 1 file
+IssuedApiKey                 class     -> ApiKey              nested class        # its users · 34 references in 5 files
+IssuedSealedApiKey           class     -> ApiKey              nested class        # its users · 8 references in 2 files
+KeyHolders                   function  -> Integration         static              # names it most · 4 references in 3 files
+KeyToolSets                  function  -> ApiKey              static              # pinned · 3 references in 2 files
+MakeIntegration              function  -> AccessChange        instance (change)   # first parameter · 1 reference in 1 file
+MayInvitePeople              function  -> PeopleDirectory     static              # pinned · 1 reference in 1 file
+NameOf                       function  -> Integration         static              # pinned · 6 references in 2 files
+NewIntegrationAddress        function  -> AccessChange        static              # its users · 1 reference in 1 file
+NotListed                    function  -> PeopleDirectory     static              # names it most · 2 references in 2 files
+OrganizationRolesOf          function  -> PeopleDirectory     static              # pinned · 1 reference in 1 file
+PeopleGrantsOf               function  -> PeopleDirectory     static              # pinned · 2 references in 2 files
+PeopleList                   function  -> PeopleDirectory     static              # pinned · 18 references in 6 files
+PeopleMembershipsOf          function  -> PeopleDirectory     static              # pinned · 1 reference in 1 file
+PeopleShown                  function  -> PeopleDirectory     static              # pinned · 12 references in 3 files
+PersonDetailOf               function  -> PeopleDirectory     static              # pinned · 8 references in 5 files
+PersonInitials               function  -> PeopleDirectory     static              # pinned · 2 references in 1 file
+Reactivate                   function  -> AccessChange        static              # returns its type · 3 references in 3 files
+ReassignIntegration          function  -> Integration         instance (integration) # first parameter · 7 references in 2 files
+ReassignProblem              function  -> Integration         static              # names it most · 2 references in 2 files
+RecordAccessChange           function  -> AccessChange        static              # returns its type · 10 references in 1 file
+RecordCellsOf                function  -> PeopleDirectory     static              # pinned · 4 references in 1 file
+RecordKeyChange              function  -> AccessChange        static              # returns its type · 3 references in 1 file
+RemoveFromOrganization       function  -> AccessChange        static              # returns its type · 1 reference in 1 file
+ResetSecondFactor            function  -> AccessChange        static              # returns its type · 4 references in 3 files
+RevokeApiKey                 function  -> ApiKey              instance (key)      # first parameter · 2 references in 2 files
+RevokeInOrganization         function  -> AccessChange        static              # returns its type · no references
+RevokeRole                   function  -> AccessChange        static              # returns its type · 13 references in 7 files
+RoleTone                     function  -> PeopleDirectory     static              # pinned · 3 references in 1 file
+RolesOf                      function  -> PeopleDirectory     static              # pinned · 2 references in 1 file
+SignOutEverywhere            function  -> AccessChange        static              # returns its type · 5 references in 4 files
+SignedInWhen                 function  -> PeopleDirectory     static              # pinned · 7 references in 4 files
+StartTheAccessChangeSweep    function  -> AccessChangeSweep   static              # names it most · used by [OnStart]
+TakeEveryKeyOff              function  -> ApiKey              static              # names it most · 1 reference in 1 file
+TakeKeyOff                   function  -> ApiKey              instance (k)        # first parameter · 2 references in 2 files
+TellExpired                  function  -> AccessChange        instance (change)   # first parameter · 1 reference in 1 file
+ThrowIfRefused               function  -> AccessChange        static              # pinned · no references
+ThrowUnlessApplied           function  -> AccessChange        static              # names it most · 8 references in 3 files
+WaitedTooLong                function  -> AccessChange        instance (change)   # first parameter · 1 reference in 1 file
+
+## beside — a workflow stays its own type, in its tracked entity's file
+AccessChangeExpiry           workflow  -> AccessChangeSweep   # it tracks AccessChangeSweep; a workflow stays its own type
+AccessChangeFlow             workflow  -> AccessChange        # it tracks AccessChange; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+ApiKeyManager                component -> model/ApiKeyManager.osy # from model/ApiKeyPages.osy
+ToolSetTick                  component -> model/ToolSetTick.osy   # from model/ApiKeyPages.osy
+ApiKey                       entity    -> model/ApiKey.osy        # from model/ApiKeys.osy
+IssuesApiKeys                policy    -> model/IssuesApiKeys.osy # from model/ApiKeys.osy
+PersonRow                    class     -> model/PersonRow.osy     # from model/Directory.osy
+HeldRole                     class     -> model/HeldRole.osy      # from model/Directory.osy
+RoleOffer                    class     -> model/RoleOffer.osy     # from model/Directory.osy
+PersonDetail                 class     -> model/PersonDetail.osy  # from model/Directory.osy
+Integration                  entity    -> model/Integration.osy   # from model/Integrations.osy
+IntegrationLine              class     -> model/IntegrationLine.osy # from model/Integrations.osy
+IntegrationKeyCount          class     -> model/IntegrationKeyCount.osy # from model/Integrations.osy
+ManagesPeople                policy    -> model/ManagesPeople.osy # from model/People.osy
+PeopleSetup                  class     -> model/PeopleSetup.osy   # from model/People.osy
+PeoplePresence               class     -> model/PeoplePresence.osy # from model/People.osy
+PeopleDirectory              class     -> model/PeopleDirectory.osy # from model/People.osy
+AccessChangeKind             enum      -> model/AccessChangeKind.osy # from model/People.osy
+AccessChangeState            enum      -> model/AccessChangeState.osy # from model/People.osy
+AccessChange                 entity    -> model/AccessChange.osy  # from model/People.osy
+AccessChanger                actor     -> model/AccessChanger.osy # from model/People.osy
+AccessChangeExpiredMail      component -> model/AccessChangeExpiredMail.osy # from model/People.osy
+AccessChangeSweepState       enum      -> model/AccessChangeSweepState.osy # from model/People.osy
+AccessChangeSweep            entity    -> model/AccessChangeSweep.osy # from model/People.osy
+AccessChangeSweepDue         class     -> model/AccessChangeSweepDue.osy # from model/People.osy
+AccessChangeFlow             workflow  -> model/AccessChange.osy  # from model/People.osy
+AccessChangeExpiry           workflow  -> model/AccessChangeSweep.osy # from model/People.osy
+PeopleManager                component -> model/PeopleManager.osy # from model/PeoplePages.osy
+PersonListRow                component -> model/PersonListRow.osy # from model/PeoplePages.osy
+PersonPanel                  component -> model/PersonPanel.osy   # from model/PeoplePages.osy
+RoleOfferRow                 component -> model/RoleOfferRow.osy  # from model/PeoplePages.osy
+AccessTrailList              component -> model/AccessTrailList.osy # from model/PeoplePages.osy
+IntegrationRow               component -> model/IntegrationRow.osy # from model/Rows.osy
+ApiKeyRow                    component -> model/ApiKeyRow.osy     # from model/Rows.osy
+PeopleSettingsSections       class     -> model/PeopleSettingsSections.osy # from model/Settings.osy
+ApiKeysSettings              component -> model/ApiKeysSettings.osy # from model/Settings.osy
+PeopleSettings               component -> model/PeopleSettings.osy # from model/Settings.osy
+AccessSettings               component -> model/AccessSettings.osy # from model/Settings.osy
+RecordCell                   class     -> model/RecordCell.osy    # from model/Tables.osy
+RecordTable                  component -> model/RecordTable.osy   # from model/Tables.osy
+RecordRow                    component -> model/RecordRow.osy     # from model/Tables.osy
+TableHeading                 component -> model/TableHeading.osy  # from model/Tables.osy
+DangerArea                   component -> model/DangerArea.osy    # from model/Tables.osy
+DangerAction                 component -> model/DangerAction.osy  # from model/Tables.osy
+DangerButton                 component -> model/DangerButton.osy  # from model/Tables.osy
+
+## stays
+AccessChange                 entity    # a type of its own
+AccessChangeExpiredMail      component # a type of its own
+AccessChangeKind             enum      # an enum keeps its name and place (it may type a stored field)
+AccessChangeState            enum      # an enum keeps its name and place (it may type a stored field)
+AccessChangeSweep            entity    # a type of its own
+AccessChangeSweepDue         class     # its full name is a stored key — every event raised keeps `Osysharp.UserManagement.AccessChangeSweepDue`, and its webhook name is made from it — and no migration line renames one
+AccessChangeSweepState       enum      # an enum keeps its name and place (it may type a stored field)
+AccessChanger                actor     # kept a type of its own: your `keep` line
+AccessSettings               component # a type of its own
+AccessTrailList              component # a type of its own
+ApiKey                       entity    # a type of its own
+ApiKeyManager                component # a type of its own
+ApiKeyRow                    component # a type of its own
+ApiKeysSettings              component # a type of its own
+DangerAction                 component # a type of its own
+DangerArea                   component # a type of its own
+DangerButton                 component # a type of its own
+HeldRole                     class     # kept a type of its own: your `keep` line
+Integration                  entity    # a type of its own
+IntegrationKeyCount          class     # kept a type of its own: your `keep` line
+IntegrationLine              class     # kept a type of its own: your `keep` line
+IntegrationRow               component # a type of its own
+IssuesApiKeys                policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ManagesPeople                policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+PeopleDirectory              class     # a class with behaviour stays its own type
+PeopleManager                component # a type of its own
+PeoplePresence               class     # a class with behaviour stays its own type
+PeopleSettings               component # a type of its own
+PeopleSettingsSections       class     # a class with behaviour stays its own type
+PeopleSetup                  class     # its full name is a stored key — `Osysharp.UserManagement.PeopleSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+PersonDetail                 class     # kept a type of its own: your `keep` line
+PersonListRow                component # a type of its own
+PersonPanel                  component # a type of its own
+PersonRow                    class     # kept a type of its own: your `keep` line
+RecordCell                   class     # kept a type of its own: your `keep` line
+RecordRow                    component # a type of its own
+RecordTable                  component # a type of its own
+RoleOffer                    class     # kept a type of its own: your `keep` line
+RoleOfferRow                 component # a type of its own
+TableHeading                 component # a type of its own
+ToolSetTick                  component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+ApplyAccessChange            # it has overloads
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+AccessChangeClockSkewAtMost
+AccessChangeWaitsAtMost
+AddIntegrationHolding
+Ago
+ApiKeyProblem
+AppRuleRefusal
+ApplyAccessChange
+ApplyKeyIssued
+EndPresenceAfter
+ExpiredRefusal
+IssueSealed
+MakeIntegration
+NewIntegrationAddress
+PeopleMembershipsOf
+RecordAccessChange
+TellExpired
+WaitedTooLong
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+ToolSetTick                  # drawn only by ApiKeyManager
+PersonListRow                # drawn only by PeopleManager
+RoleOfferRow                 # drawn only by PersonPanel
+TableHeading                 # drawn only by ApiKeyManager
+DangerArea                   # drawn only by PersonPanel
+DangerAction                 # drawn only by PersonPanel
+DangerButton                 # drawn only by DangerAction, RoleOfferRow
+
+## pins
+pin AccessEvent -> AccessChange
+pin AccessTrailMost -> AccessChange
+pin Everybody -> PeopleDirectory
+pin ExpireOnTheHour -> AccessChangeSweep
+pin IntegrationLines -> Integration
+pin KeyToolSets -> ApiKey
+pin MayInvitePeople -> PeopleDirectory
+pin NameOf -> Integration
+pin OrganizationRolesOf -> PeopleDirectory
+pin PeopleGrantsOf -> PeopleDirectory
+pin PeopleList -> PeopleDirectory
+pin PeopleMembershipsOf -> PeopleDirectory
+pin PeopleShown -> PeopleDirectory
+pin PersonDetailOf -> PeopleDirectory
+pin PersonInitials -> PeopleDirectory
+pin RecordCellsOf -> PeopleDirectory
+pin RoleTone -> PeopleDirectory
+pin RolesOf -> PeopleDirectory
+pin SignedInWhen -> PeopleDirectory
+pin ThrowIfRefused -> AccessChange
+keep AccessChanger
+keep HeldRole
+keep IntegrationKeyCount
+keep IntegrationLine
+keep PersonDetail
+keep PersonRow
+keep RecordCell
+keep RoleOffer
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AccessChangeClockSkewAtMost  AccessChange.ClockSkewAtMost                 AccessChange.ClockSkewAtMost
+AccessChangeWaitsAtMost      AccessChange.WaitsAtMost                     AccessChange.WaitsAtMost
+AccessEvent                  AccessChange.AccessEvent                     AccessChange.TrailEvent                      # needs a name: one word (candidate `Event`); yours
+AccessProblem                Integration.AccessProblem                    Integration.AccessProblem
+AccessTrail                  AccessChange.AccessTrail                     AccessChange.Trail                           # needs a name: one word (candidate `Trail`); yours
+AccessTrailMost              AccessChange.TrailMost                       AccessChange.TrailMost
+AddIntegration               Integration.AddIntegration                   Integration.Register                         # needs a name: a query verb of every entity (`Add`); yours
+AddIntegrationHolding        Integration.AddHolding                       Integration.RegisterHolding                  # yours
+AddToOrganization            AccessChange.AddToOrganization               AccessChange.EnrolInOrganization             # yours
+AddressChangeAct             AccessChange.AddressChangeAct                AccessChange.AddressChangeAct
+Ago                          ApiKey.Ago                                   ApiKey.Ago
+ApiKeyLine                   ApiKey.ApiKeyLine                            ApiKey.Line                                  # needs a name: one word (candidate `Line`); yours
+ApiKeyLines                  ApiKey.ApiKeyLines                           ApiKey.Lines                                 # needs a name: one word (candidate `Lines`); yours
+ApiKeyProblem                change.ApiKeyProblem                         change.ApiKeyProblem
+AppRuleRefusal               AccessChange.AppRuleRefusal                  AccessChange.AppRuleRefusal
+ApplyAccessChange            AccessChange.ApplyAccessChange               AccessChange.Apply                           # needs a name: one word (candidate `Apply`); yours
+ApplyKeyIssued               change.ApplyKeyIssued                        change.ApplyKeyIssued
+ChangeAddress                AccessChange.ChangeAddress                   AccessChange.ChangeAddress                   # needs a name: one word (candidate `Address`)
+Deactivate                   AccessChange.Deactivate                      AccessChange.Deactivate
+Describe                     c.Describe                                   c.Describe
+EndPresenceAfter             change.EndPresenceAfter                      change.EndPresenceAfter
+Everybody                    PeopleDirectory.Everybody                    PeopleDirectory.Everybody
+ExpireOnTheHour              AccessChangeSweep.ExpireOnTheHour            AccessChangeSweep.ExpireOnTheHour
+ExpireStaleAccessChanges     AccessChange.ExpireStale                     AccessChange.ExpireStale
+ExpiredRefusal               AccessChange.ExpiredRefusal                  AccessChange.ExpiredRefusal
+GrantInOrganization          AccessChange.GrantInOrganization             AccessChange.GrantInOrganization
+GrantRole                    AccessChange.GrantRole                       AccessChange.GrantRole
+IntegrationLines             Integration.IntegrationLines                 Integration.Lines                            # needs a name: one word (candidate `Lines`); yours
+IssueApiKey                  ApiKey.IssueApiKey                           ApiKey.Issue                                 # needs a name: one word (candidate `Issue`); yours
+IssueApiKeySealedFor         ApiKey.IssueSealedFor                        ApiKey.IssueSealedFor
+IssueApiKeySealedForAsActor  ApiKey.IssueSealedForAsActor                 ApiKey.IssueSealedForAsActor
+IssueSealed                  ApiKey.IssueSealed                           ApiKey.IssueSealed
+IssuedApiKey                 ApiKey.IssuedApiKey                          ApiKey.Issued                                # needs a name: one word (candidate `Issued`); yours
+IssuedSealedApiKey           ApiKey.IssuedSealed                          ApiKey.IssuedSealed
+KeyHolders                   Integration.KeyHolders                       Integration.KeyHolders
+KeyToolSets                  ApiKey.ToolSets                              ApiKey.ToolSets
+MakeIntegration              change.MakeIntegration                       change.MakeIntegration
+MayInvitePeople              PeopleDirectory.MayInvitePeople              PeopleDirectory.MayInvitePeople
+NameOf                       Integration.NameOf                           Integration.NameOf
+NewIntegrationAddress        AccessChange.NewIntegrationAddress           AccessChange.NewIntegrationAddress
+NotListed                    PeopleDirectory.NotListed                    PeopleDirectory.NotListed
+OrganizationRolesOf          PeopleDirectory.OrganizationRolesOf          PeopleDirectory.OrganizationRolesOf
+PeopleGrantsOf               PeopleDirectory.GrantsOf                     PeopleDirectory.GrantsOf
+PeopleList                   PeopleDirectory.PeopleList                   PeopleDirectory.Rows                         # needs a name: one word (candidate `List`); yours
+PeopleMembershipsOf          PeopleDirectory.MembershipsOf                PeopleDirectory.MembershipsOf
+PeopleShown                  PeopleDirectory.PeopleShown                  PeopleDirectory.PeopleShown                  # needs a name: one word (candidate `Shown`)
+PersonDetailOf               PeopleDirectory.PersonDetailOf               PeopleDirectory.PersonDetailOf
+PersonInitials               PeopleDirectory.PersonInitials               PeopleDirectory.PersonInitials
+Reactivate                   AccessChange.Reactivate                      AccessChange.Reactivate
+ReassignIntegration          integration.ReassignIntegration              integration.Reassign                         # needs a name: one word (candidate `Reassign`); yours
+ReassignProblem              Integration.ReassignProblem                  Integration.ReassignProblem
+RecordAccessChange           AccessChange.RecordAccessChange              AccessChange.Record                          # needs a name: one word (candidate `Record`); yours
+RecordCellsOf                PeopleDirectory.RecordCellsOf                PeopleDirectory.RecordCellsOf
+RecordKeyChange              AccessChange.RecordKeyChange                 AccessChange.RecordKeyChange
+RemoveFromOrganization       AccessChange.RemoveFromOrganization          AccessChange.TakeOutOfOrganization           # yours
+ResetSecondFactor            AccessChange.ResetSecondFactor               AccessChange.ResetSecondFactor
+RevokeApiKey                 key.RevokeApiKey                             key.Revoke                                   # needs a name: one word (candidate `Revoke`); yours
+RevokeInOrganization         AccessChange.RevokeInOrganization            AccessChange.RevokeInOrganization
+RevokeRole                   AccessChange.RevokeRole                      AccessChange.RevokeRole
+RoleTone                     PeopleDirectory.RoleTone                     PeopleDirectory.RoleTone
+RolesOf                      PeopleDirectory.RolesOf                      PeopleDirectory.RolesOf
+SignOutEverywhere            AccessChange.SignOutEverywhere               AccessChange.SignOutEverywhere
+SignedInWhen                 PeopleDirectory.SignedInWhen                 PeopleDirectory.SignedInWhen
+StartTheAccessChangeSweep    AccessChangeSweep.StartThe                   AccessChangeSweep.Start                      # yours
+TakeEveryKeyOff              ApiKey.TakeEveryKeyOff                       ApiKey.TakeEveryKeyOff
+TakeKeyOff                   k.TakeKeyOff                                 k.TakeKeyOff
+TellExpired                  change.TellExpired                           change.TellExpired
+ThrowIfRefused               AccessChange.ThrowIfRefused                  AccessChange.ThrowIfRefused
+ThrowUnlessApplied           AccessChange.ThrowUnlessApplied              AccessChange.ThrowUnlessApplied
+WaitedTooLong                change.WaitedTooLong                         change.WaitedTooLong

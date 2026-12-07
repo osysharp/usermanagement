@@ -91,7 +91,7 @@ void a_role_the_apps_rules_refuse_is_said_in_the_drawer_and_marked_refused_on_th
   Ui.Visit("/people/trail");
   // The trail's row says what was asked, of whom and by whom — and that it was refused, in its own fields.
   runas (DeskSam) {
-    var asked = AccessTrail()[0];
+    var asked = AccessChange.Trail()[0];
     Assert.Equal("Granted Vault", asked.Change);
     Assert.Equal("Mo Haddad", asked.Person);
     Assert.Equal("Sam Okafor", asked.By);
@@ -115,9 +115,9 @@ void the_access_trail_is_a_table_read_a_page_at_a_time() {
   Assert.Visible("No changes yet");
   runas (DeskSam) {
     var mo = User.Single(u => u.Email == "mo.haddad@desk.test");
-    GrantRole(mo, AppRole.Agent, "Joins the desk");
-    GrantRole(mo, AppRole.Lead, "Covers for Ada");
-    SignOutEverywhere(mo, "Lost laptop");
+    AccessChange.GrantRole(mo, AppRole.Agent, "Joins the desk");
+    AccessChange.GrantRole(mo, AppRole.Lead, "Covers for Ada");
+    AccessChange.SignOutEverywhere(mo, "Lost laptop");
   }
   UnitOfWork.Commit();
   Ui.Visit("/people/trail/two");
@@ -131,7 +131,7 @@ void the_access_trail_is_a_table_read_a_page_at_a_time() {
   // Each column is a field of the change: when, what, who it concerns, by whom, why.
   foreach (var heading in ["When", "What", "Who it concerns", "By", "Why"]) { Assert.Visible(heading, within: "Access trail"); }
   runas (DeskSam) {
-    var newest = AccessTrail(2);
+    var newest = AccessChange.Trail(2);
     Assert.Equal("Signed out everywhere", newest[0].Change);
     Assert.Equal("Granted Lead", newest[1].Change);
     Assert.Equal("Mo Haddad", newest[1].Person);
@@ -150,8 +150,8 @@ void the_access_trail_is_a_table_read_a_page_at_a_time() {
 void the_tables_and_the_drawer_fit_a_phone_with_long_names() {
   runas (DeskSam) {
     var ada = User.Single(u => u.Email == "ada.moreno@desk.test");
-    IssueApiKey(ada, "Nightly export of every closed ticket to the finance warehouse, Europe and North America regions");
-    AddIntegration("Partner-system-connector-for-the-northern-region-warehouse-sync", AppRole.Agent);
+    ApiKey.Issue(ada, "Nightly export of every closed ticket to the finance warehouse, Europe and North America regions");
+    Integration.Register("Partner-system-connector-for-the-northern-region-warehouse-sync", AppRole.Agent);
   }
   UnitOfWork.Commit();
   Ui.Viewport(390, 844);
@@ -172,16 +172,16 @@ void the_tables_and_the_drawer_fit_a_phone_with_long_names() {
   Ui.Shot("people-person-phone");
 }
 
-/// ⭐ AN APP WRITTEN AGAINST 0.10.0 STILL WORKS: `AddIntegration(name, role)` gives the role, and the app's own lists drawn
+/// ⭐ AN APP WRITTEN AGAINST 0.10.0 STILL WORKS: `Integration.Register(name, role)` gives the role, and the app's own lists drawn
 /// with `ApiKeyRow` and `IntegrationRow` show each record and run the app's action when its button is pressed.
 [Test(Desk)]
 void a_page_written_against_0_10_0_lists_keys_and_integrations_a_row_each() {
   runas (DeskSam) {
     var ada = User.Single(u => u.Email == "ada.moreno@desk.test");
-    IssueApiKey(ada, "Nightly export");
-    var zapier = AddIntegration("Zapier", AppRole.Agent);
+    ApiKey.Issue(ada, "Nightly export");
+    var zapier = Integration.Register("Zapier", AppRole.Agent);
     Assert.Equal(1, RoleGrant.Count(g => g.Member.Id == zapier.Id && g.Role == AppRole.Agent));
-    AddIntegration("Relay");
+    Integration.Register("Relay");
   }
   UnitOfWork.Commit();
   Ui.Viewport(1440, 900);

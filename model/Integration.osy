@@ -1,0 +1,251 @@
+namespace Osysharp.UserManagement;
+
+using Osysharp.Identity;
+using Osysharp.Organizations;
+using Osysharp.UserAccounts;
+
+// INTEGRATIONS — a program the app is used BY: Zapier, a nightly export, a partner's system. It is an account of its own,
+// with a name, a person who answers for it, the roles it was given, and API keys — and nothing a person has: no mailbox,
+// no password, no way to sign in. So what it does is recorded under its own name ("Zapier assigned the ticket"), never
+// under a teammate's, and switching it off is one act that takes every key it holds with it.
+//
+// ⚑ ADDED LIKE ANY OTHER CHANGE TO ACCESS. A people manager records an `AccessChange` (`IntegrationAdded`) naming it, its
+//   role (or none) and its owner; the change's run makes the account and grants the role in the same commit. Its keys are issued
+//   and revoked as everybody's are (`ApiKey.Issue`, `ApiKey.Revoke`), and deactivating it (`AccessChange.Deactivate`) revokes them all.
+//
+// ⚑ HELD ACROSS THE APP, OR IN ONE ORGANISATION. Without `organization:` its role is an app role (a `RoleGrant`). With it,
+//   the role is held in that organisation alone (a membership there and its `MembershipRole`) and the integration holds
+//   no app role at all — an agent key for one customer, one team, one product, which reads only what that
+//   organisation's members read. A role is given only where the app says it may be held (`RoleChoice.HeldIn`).
+//
+// ⚑ IT OUTLIVES ITS OWNER. Deactivating the person who answers for it ends their sessions and their keys, never the
+//   integration's: a program the team depends on does not stop because somebody left. The page says "owner deactivated",
+//   and a manager gives it to somebody who is here (`Integration.Reassign`), recorded like every other change to access.
+
+/// A program that calls the app's API under its own name — never a person. It holds API keys and roles, and cannot sign
+/// in: it has no password, and its address is one no mail is ever delivered to, kept only because every account has one.
+///
+/// SECURITY-INVARIANT(an-integration-never-signs-in): an `Integration` is never handed a session. No sign-in door of the
+/// kits admits it — every one of them looks the account up as an `Osysharp.UserAccounts` `User`, which it is not — it holds
+/// no password, and its address is unique, unguessable and undeliverable (`.invalid`), so no code, link or invitation can
+/// reach it. It acts only through an API key a people manager issued it, and nobody — itself included, holding its own
+/// key — edits it afterwards: a renamed integration would put another name on everything it has done. Guarded by
+/// tests/integrations.test.osy (`an_integration_cannot_sign_in_by_any_door`, `an_integration_cannot_rename_itself`).
+public entity Integration : Principal {
+  /// The person who answers for it — who to ask what it is and whether it is still needed.
+  [Required] Principal Owner;
+
+  security {
+    // Seen as every account is — its name is on what it does.
+    allow read when IsAuthenticated || IsAuthenticator;
+    // Made and changed by its access change's run alone (its actor, `AccessChanger`). Nobody edits it — a manager adds a new one
+    // instead, and it cannot edit itself with its own key.
+    deny update;
+    // …its access change's run: it makes one, gives it to another owner, switches it off and on, and keeps its keys.
+    allow create when user == Actor.Of<AccessChanger>();
+    allow update when user == Actor.Of<AccessChanger>();
+  }
+
+  /// Who a key can be issued to — the people list's active people and the active integrations, by name.
+  public static List<Principal> KeyHolders() {
+    var directory = App.Setting<PeopleSetup>().Directory;
+    var listed = directory.Listed();
+    var hidden = PeopleDirectory.NotListed(directory);
+    var people = listed != null
+      ? listed.Where(p => p.IsActive && !hidden.Contains(p.Id)).OrderBy(p => p.DisplayName).Take(PeopleDirectory.PeopleShown()).ToList()
+      : PeopleDirectory.Everybody("", false, hidden);
+    var ids = people.Select(p => p.Id).ToList();
+    // The integrations as well, whoever the directory lists — a program is not a person on the list, and takes keys.
+    foreach (var i in Integration.Where(x => x.IsActive && !ids.Contains(x.Id)).OrderBy(x => x.DisplayName).Take(PeopleDirectory.PeopleShown()).ToList()) {
+      people.Add(i);
+    }
+    return people.OrderBy(p => p.DisplayName).ToList();
+  }
+
+  internal static string NameOf(Principal p) { return p.DisplayName != "" ? p.DisplayName : p.Email; }
+
+  /// Add an integration called `name`, holding the role `r` (one the app offers) or none, answered for by `owner` (the
+  /// caller when not given). Without `organization` the role is held across the app; with it, the role is held in `organization` alone
+  /// and the integration holds no app role. Answers the integration — issue it a key next (`ApiKey.Issue`). Committed.
+  ///
+  /// With NO role — `Register("Zapier")` — the integration is added holding none, anywhere: the account, its owner
+  /// and the record of its creation, and no `RoleGrant`, membership or `MembershipRole`. For an app whose own rules say
+  /// roles are given only by its own function: this kit owns the account and its keys, the app owns who holds what where,
+  /// and gives the integration its role by that function.
+  ///
+  /// SECURITY-INVARIANT(an-integration-added-with-no-role-does-nothing-a-role-admits): an integration added with no role
+  /// is given NOTHING — no `RoleGrant`, no membership, no `MembershipRole` — so a key it holds authenticates as it and is
+  /// admitted by no rule that asks for a role or a membership: it reads and writes what a signed-in account holding
+  /// nothing does, until the app gives it a role. An organisation named with no role is refused. Guarded by
+  /// tests/integrations.test.osy (`an_integration_added_with_no_role_does_nothing_until_it_is_given_one`,
+  /// `an_integration_added_with_no_role_is_recorded_and_listed_as_holding_none`).
+  ///
+  /// SECURITY-INVARIANT(an-integration-added-to-an-organisation-holds-no-app-role): an integration added with
+  /// `organization:` is given its role as a `MembershipRole` in that organisation and NOTHING ELSE — no `RoleGrant`, no
+  /// membership anywhere else — so a key it holds reads only what that organisation's members read; and a role is given
+  /// only where the app offers it to be held (`RoleChoice.HeldIn`): an app-wide role never inside an organisation, an
+  /// organisation's role never across the app. Guarded by tests/integrations.test.osy
+  /// (`an_integration_added_to_one_organisation_acts_with_its_role_there`,
+  /// `an_integration_added_to_one_organisation_reads_nothing_of_another`,
+  /// `an_integration_added_to_one_organisation_holds_no_app_role`,
+  /// `a_role_is_given_to_an_integration_only_where_the_app_says_it_is_held`).
+  public static Integration Register(string name, role r, Principal? owner = null, string reason = "", Organization? organization = null) {
+    return RegisterHolding(name, r, owner, reason, organization);
+  }
+
+  /// Add an integration called `name` holding NO role — `Register("Zapier")` — answered for by `owner` (the caller
+  /// when not given). See the form above for what it is given (nothing) and why an app adds one this way.
+  public static Integration Register(string name, Principal? owner = null, string reason = "", Organization? organization = null) {
+    return RegisterHolding(name, null, owner, reason, organization);
+  }
+
+  /// Both forms of `Register`: the role `r`, or none.
+  internal static Integration RegisterHolding(string name, role? r, Principal? owner, string reason, Organization? organization) {
+    var me = Session.CurrentUser;
+    if (me == null) { throw new NotAuthorized("Sign in to add an integration."); }
+    var shown = name.Trim();
+    if (shown == "") { throw new ValidationException("Name the integration — what it is, as you will recognise it in the list: “Zapier”."); }
+    if (shown.Length > 100) { throw new ValidationException("Keep the name under 100 characters — it is what every record it makes is filed under."); }
+    var answers = owner ?? me!;
+    var problem = AccessProblem(answers, me!, AccessChangeKind.IntegrationAdded, r, organization, reason);
+    if (problem != "") { throw new ValidationException(problem); }
+    var made = new AccessChange { Person = answers, By = me!, Kind = AccessChangeKind.IntegrationAdded, Role = r,
+                                  Organization = organization, IntegrationName = shown, Reason = reason.Trim() };
+    UnitOfWork.Commit();
+    AccessChange.ThrowUnlessApplied(made.Id, "The integration was not added.");
+    return AccessChange.Single(c => c.Id == made.Id).Integration!;
+  }
+
+  /// Give `integration` to `owner` to answer for — the person to ask what it is and whether it is still needed, typically
+  /// when the one who answered for it has left. Recorded as a change to access (`IntegrationReassigned`), so the trail says
+  /// who handed it over, to whom, and why; its keys and its role are untouched. Committed.
+  public AccessChange Reassign(Principal owner, string reason = "") {
+    var me = Session.CurrentUser;
+    if (me == null) { throw new NotAuthorized("Sign in to reassign an integration."); }
+    var problem = AccessProblem(owner, me!, AccessChangeKind.IntegrationReassigned, null, null, reason);
+    if (problem == "") { problem = ReassignProblem(this, owner); }
+    if (problem != "") { throw new ValidationException(problem); }
+    var made = new AccessChange { Person = owner, By = me!, Kind = AccessChangeKind.IntegrationReassigned,
+                                  Integration = this, IntegrationName = this.DisplayName,
+                                  Reason = reason.Trim() };
+    UnitOfWork.Commit();
+    AccessChange.ThrowUnlessApplied(made.Id, "The integration was not reassigned.");
+    return AccessChange.Single(c => c.Id == made.Id);
+  }
+
+  /// "" when `integration` can be given to `owner`, else why not: it must name an integration, and somebody new.
+  internal static string ReassignProblem(Integration? integration, Principal owner) {
+    if (integration == null) { return "Say which integration."; }
+    if (integration!.Owner.Id == owner.Id) { return NameOf(owner) + " already answers for " + integration!.DisplayName + "."; }
+    return "";
+  }
+
+  /// The integrations, by name: those switched on first, then (when `withInactive`) those switched off.
+  public static List<IntegrationLine> Lines(bool withInactive = false) {
+    List<IntegrationLine> lines = [];
+    var integrations = Integration.Where(x => withInactive || x.IsActive).Include(x => x.Owner).OrderBy(x => x.DisplayName).Take(200).ToList();
+    // Their roles and live keys read once for the page, not once per integration.
+    var ids = integrations.Select(i => i.Id).ToList();
+    var grants = PeopleDirectory.GrantsOf(ids);
+    var held = PeopleDirectory.OrganizationRolesOf(ids);
+    var keys = new Dictionary<Guid, int>();
+    if (ids.Count > 0) {
+      foreach (var k in ApiKey.Where(k => ids.Contains(k.Holder.Id) && k.Slot > 0 && k.RevokedAt == null)
+          .GroupBy(k => k.Holder.Id).Select(g => new IntegrationKeyCount { Holder = g.Key, Count = g.Count() }).ToList()) {
+        keys[k.Holder] = k.Count;
+      }
+    }
+    foreach (var i in integrations) {
+      var roles = new List<string>();
+      // A role the app gave by its own route and does not list among those it offers has no name here, and is still held.
+      var holds = false;
+      foreach (var g in grants.Where(x => x.Member.Id == i.Id)) {
+        holds = true;
+        var label = RoleLabel(g.Role);
+        if (label != "") { roles.Add(label); }
+      }
+      // One held in an organisation is named with it — "Planner at Beta" — never as though it were held across the app.
+      foreach (var h in held.Where(x => x.Membership.Member.Id == i.Id)) {
+        holds = true;
+        var label = RoleLabel(h.Role);
+        if (label != "") { roles.Add(label + " at " + h.Membership.Organization.Name); }
+      }
+      lines.Add(new IntegrationLine { Id = i.Id, Name = i.DisplayName, Owner = NameOf(i.Owner), OwnerActive = i.Owner.IsActive, Roles = string.Join(", ", roles),
+        HoldsRole = holds, Active = i.IsActive, Keys = keys.ContainsKey(i.Id) ? keys[i.Id] : 0 });
+    }
+    return lines.OrderBy(l => l.Active ? 0 : 1).ToList();
+  }
+
+  /// "" when the change obeys every rule a change obeys, else the sentence saying which it breaks: a role must be named
+  /// (and, to be given, be one the app offers) — but for an integration, which may be added holding none; a manager never deactivates themself; the app is never left without an
+  /// active holder of `PeopleSetup.KeepOneOf`; a second factor is reset only with a reason, and only for an account that
+  /// has one to reset; an organisation change names its organisation.
+  [SuppressWarning("cost-unbounded-read")]   // the active holders of the one role the app must keep — its admins
+  internal static string AccessProblem(Principal person, Principal by, AccessChangeKind kind, role? r, Organization? org, string reason) {
+    // The app's own accounts — a workflow's actor (this kit's `AccessChanger` too), an agent's — hold what the app declares
+    // for them, and nobody changes that here: a key issued to the access-change run's own account would let its holder
+    // write everything the run may. Nor does one answer for an integration. SECURITY-INVARIANT(an-actors-account-never-signs-in-with-a-key).
+    if (Actor.PrincipalIds().Contains(person.Id)) {
+      return "That is the app's own account (a workflow's or an agent's) — its access is what the app declares, and nobody changes it here.";
+    }
+    var setup = App.Setting<PeopleSetup>();
+    if (setup.ReasonRequired && reason.Trim() == "") { return "Say why — every change to somebody's access is recorded with its reason."; }
+    var needsRole = kind == AccessChangeKind.RoleGranted || kind == AccessChangeKind.RoleRevoked
+      || kind == AccessChangeKind.OrganizationRoleGranted || kind == AccessChangeKind.OrganizationRoleRevoked;
+    if (needsRole && r == null) { return "Say which role."; }
+    // An integration may be added holding NO role — the app then gives it one by its own route. An organisation is where
+    // a role is held, so one named with no role says nothing.
+    if (kind == AccessChangeKind.IntegrationAdded && r == null && org != null) {
+      return "Say which role the integration holds in that organisation — or leave the organisation out to add it holding no role.";
+    }
+    if ((kind == AccessChangeKind.RoleGranted || kind == AccessChangeKind.OrganizationRoleGranted
+         || (kind == AccessChangeKind.IntegrationAdded && r != null)) && !IsOfferedRole(r!.Value)) {
+      return "That role is not one this app hands out.";
+    }
+    // A role is given where the app says it may be held (`RoleChoice.HeldIn`): one held only inside an organisation is
+    // never given across the app, and an app-wide one never inside an organisation. An integration's role is held where
+    // its change says — in the organisation it names, else across the app.
+    var heldInOrg = kind == AccessChangeKind.OrganizationRoleGranted || (kind == AccessChangeKind.IntegrationAdded && org != null);
+    if (kind == AccessChangeKind.RoleGranted && !IsOfferedRole(r!.Value, RoleScope.App)) {
+      return "That role is held only inside an organisation — give it from the organisation's people.";
+    }
+    if (kind == AccessChangeKind.IntegrationAdded && org == null && r != null && !IsOfferedRole(r!.Value, RoleScope.App)) {
+      return "That role is held only inside an organisation — say which organisation the integration holds it in.";
+    }
+    if (heldInOrg && !IsOfferedRole(r!.Value, RoleScope.Organization)) {
+      return "That role is held across the app, not inside an organisation.";
+    }
+    if (kind == AccessChangeKind.IntegrationAdded || kind == AccessChangeKind.IntegrationReassigned) {
+      // `person` is who answers for it — somebody who is here, and a person.
+      if (person is Integration) { return "An integration is answered for by a person — choose who owns it."; }
+      if (!person.IsActive) { return "That account is deactivated — choose an active person to own the integration."; }
+    }
+    var needsOrg = kind == AccessChangeKind.JoinedOrganization || kind == AccessChangeKind.LeftOrganization
+      || kind == AccessChangeKind.OrganizationRoleGranted || kind == AccessChangeKind.OrganizationRoleRevoked;
+    if (needsOrg && org == null) { return "Say which organisation."; }
+    if (kind == AccessChangeKind.Deactivated && person.Id == by.Id) {
+      return "You cannot deactivate yourself — ask another person who looks after the app's people.";
+    }
+    if (setup.KeepOneOf != null) {
+      var keep = setup.KeepOneOf.Value;
+      var losesIt = (kind == AccessChangeKind.RoleRevoked && r != null && r.Value == keep)
+        || (kind == AccessChangeKind.Deactivated && Osysharp.Identity.RoleGrant.Any(g => g.Member == person && g.Role == keep));
+      // ⚠ A PERSON, not an integration that happens to hold the role: a program cannot be the app's last admin.
+      var others = Osysharp.Identity.RoleGrant.Where(g => g.Member != person && g.Role == keep && g.Member.IsActive).Include(g => g.Member).ToList();
+      if (losesIt && !others.Any(g => !(g.Member is Integration))) {
+        var name = RoleLabel(keep);
+        return $"The app needs at least one active {(name != "" ? name : "holder of that role")} — give the role to somebody else first.";
+      }
+    }
+    if (kind == AccessChangeKind.AddressChanged) {
+      if (!(person is User)) { return "This account has no sign-in address of its own to change."; }
+      if (person.Id == by.Id) { return "Change your own address from your account page."; }
+      if (reason.Trim() == "") { return "Say why — an address change is recorded with its reason (who asked, and how you knew it was them)."; }
+    }
+    if (kind == AccessChangeKind.SecondFactorReset) {
+      if (reason.Trim() == "") { return "Say why — a reset second factor is recorded with its reason (who asked, and how you knew it was them)."; }
+      if (!(person is User)) { return "This account does not sign in with two-step sign-in here, so there is nothing to reset."; }
+    }
+    return "";
+  }
+}

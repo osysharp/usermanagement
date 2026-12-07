@@ -3,6 +3,7 @@ namespace Osysharp.UserManagement;
 using Osysharp.Identity;
 using Osysharp.Organizations;
 using Osysharp.UserAccounts;
+using Osysharp.Mail;
 
 /// One change to somebody's access — who made it, to whom, what, when and why. Made by a people manager and applied by
 /// its run in the same commit; never edited, never deleted. It IS the audit trail of who changed whose access.
@@ -231,7 +232,7 @@ public entity AccessChange {
   /// the change may still be made, and the manager finds it on the trail.
   internal void TellExpired() {
     if (this.By is User asker) {
-      SendRendered(asker.Email, AccessChangeExpiredMail(this.Describe(), this.At, this.Reason), $"access-change-expired-{this.Id}");
+      OutgoingMail.SendRendered(asker.Email, AccessChangeExpiredMail(this.Describe(), this.At, this.Reason), $"access-change-expired-{this.Id}");
     }
   }
 

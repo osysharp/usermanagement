@@ -256,7 +256,7 @@ void an_integration_added_to_one_organisation_acts_with_its_role_there() {
   var acme = CustomerNamed("Acme");
   runas (Sam) {
     var feed = Integration.Single(i => i.DisplayName == "Acme feed");
-    Assert.True(HoldsIn(feed, acme, AppRole.Agent));
+    Assert.True(Osysharp.Organizations.MembershipRole.IsHeldBy(feed, acme, AppRole.Agent));
   }
   var read = Api.Get("/api/rest/v1/team/entities/CustomerTicket", apiKey: key);
   Assert.Equal(1, Total(read));
@@ -353,7 +353,7 @@ void a_role_is_given_to_an_integration_only_where_the_app_says_it_is_held() {
     Assert.Equal(0, Integration.Count());
     Assert.Equal(0, AccessChange.Count(c => c.Kind == AccessChangeKind.IntegrationAdded));
     var lead = Integration.Register("Acme lead", AppRole.TeamLead, organization: acme);
-    Assert.True(HoldsIn(lead, acme, AppRole.TeamLead));
+    Assert.True(Osysharp.Organizations.MembershipRole.IsHeldBy(lead, acme, AppRole.TeamLead));
     Assert.Equal(0, RoleGrant.Count(g => g.Member == lead));
   }
 }

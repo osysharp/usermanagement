@@ -194,7 +194,7 @@ public entity AccessChange {
     if (this.Role == null) { return; }
     var r = this.Role!.Value;
     if (this.Organization != null) {
-      GrantIn(this.Organization!, made, r);
+      this.Organization!.Grant(made, r);
       return;
     }
     new Osysharp.Identity.RoleGrant { Member = made, Role = r };
@@ -305,10 +305,10 @@ public entity AccessChange {
       return;
     }
     var org = change.Organization!;
-    if (change.Kind == AccessChangeKind.JoinedOrganization) { Join(org, person, MembershipSource.Local); return; }
-    if (change.Kind == AccessChangeKind.LeftOrganization) { Leave(org, person); return; }
-    if (change.Kind == AccessChangeKind.OrganizationRoleGranted) { GrantIn(org, person, change.Role!.Value); return; }
-    if (change.Kind == AccessChangeKind.OrganizationRoleRevoked) { RevokeIn(org, person, change.Role!.Value); return; }
+    if (change.Kind == AccessChangeKind.JoinedOrganization) { org.Admit(person, MembershipSource.Local); return; }
+    if (change.Kind == AccessChangeKind.LeftOrganization) { org.Release(person); return; }
+    if (change.Kind == AccessChangeKind.OrganizationRoleGranted) { org.Grant(person, change.Role!.Value); return; }
+    if (change.Kind == AccessChangeKind.OrganizationRoleRevoked) { org.Revoke(person, change.Role!.Value); return; }
   }
 
   // ── what a people manager calls — each records its change, which is applied as it commits ──────────────────────────

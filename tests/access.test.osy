@@ -225,7 +225,7 @@ void organisation_access_is_changed_and_recorded_the_same_way() {
   runas (Sam) { AccessChange.EnrolInOrganization(billing!, mo); }
   runas (Sam) { AccessChange.GrantInOrganization(billing!, mo, AppRole.Lead); }
   runas (Sam) {
-    Assert.True(HoldsIn(mo, billing!, AppRole.Lead));
+    Assert.True(Osysharp.Organizations.MembershipRole.IsHeldBy(mo, billing!, AppRole.Lead));
     Assert.False(RoleGrant.Any(g => g.Member == mo && g.Role == AppRole.Lead));
     Assert.Equal(2, AccessChange.Count(c => c.Person == mo));
   }
@@ -249,7 +249,7 @@ void a_role_held_only_inside_an_organisation_is_never_given_across_the_app() {
   runas (Sam) { AccessChange.EnrolInOrganization(billing!, mo); }
   runas (Sam) { AccessChange.GrantInOrganization(billing!, mo, AppRole.TeamLead, "leads billing"); }
   runas (Sam) {
-    Assert.True(HoldsIn(mo, billing!, AppRole.TeamLead));
+    Assert.True(Osysharp.Organizations.MembershipRole.IsHeldBy(mo, billing!, AppRole.TeamLead));
     Assert.False(RoleGrant.Any(g => g.Member == mo && g.Role == AppRole.TeamLead));
   }
 }

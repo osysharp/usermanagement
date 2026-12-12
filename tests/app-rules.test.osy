@@ -194,9 +194,9 @@ void an_organisation_role_the_app_gives_nobody_is_refused_by_the_user_manager() 
 void accepting_an_invitation_never_grants_a_role_the_app_gives_nobody() {
   // An existing account, signed in, accepts: refused at once — the person sees it, and holds nothing.
   Invitation? sent = null;
-  runas (Sam) { sent = Invite("mo@desk.test", AppRole.Vault); }
+  runas (Sam) { sent = Invitation.Invite("mo@desk.test", AppRole.Vault); }
   Workflow.Settle(sent!);
-  runas (Mo) { Assert.Throws(() => AcceptInvitation(MyInvitations()[0])); }
+  runas (Mo) { Assert.Throws(() => Invitation.Mine()[0].Accept()); }
   Assert.Equal(0, Holders(AppRole.Vault));
   runas (Sam) { Assert.Equal(InvitationStatus.Pending, Invitation.Single(i => i.Id == sent!.Id).Status); }
 }
@@ -204,11 +204,11 @@ void accepting_an_invitation_never_grants_a_role_the_app_gives_nobody() {
 [Test(RuledDesk)]
 void a_newcomer_accepting_an_invitation_is_never_given_a_role_the_app_gives_nobody() {
   Invitation? sent = null;
-  runas (Sam) { sent = Invite("nina@desk.test", AppRole.Vault); }
+  runas (Sam) { sent = Invitation.Invite("nina@desk.test", AppRole.Vault); }
   Workflow.Settle(sent!);
   var token = InvitationLinkTokenFor("nina@desk.test");
   Assert.NotEqual("", token);
-  Assert.NotEqual("", JoinByInvitation(token, "nina@desk.test", "Nina", "a-long-password-1"));
+  Assert.NotEqual("", Invitation.JoinByLink(token, "nina@desk.test", "Nina", "a-long-password-1"));
   Assert.Equal(0, Holders(AppRole.Vault));
   runas (Sam) { Assert.False(User.Any(u => u.Email == "nina@desk.test")); }
 }
@@ -217,9 +217,9 @@ void a_newcomer_accepting_an_invitation_is_never_given_a_role_the_app_gives_nobo
 void accepting_an_invitation_into_an_organisation_never_grants_a_role_the_app_gives_nobody_there() {
   var team = BillingTeam();
   Invitation? sent = null;
-  runas (Sam) { sent = Invite("mo@desk.test", AppRole.Vault, team); }
+  runas (Sam) { sent = Invitation.Invite("mo@desk.test", AppRole.Vault, team); }
   Workflow.Settle(sent!);
-  runas (Mo) { Assert.Throws(() => AcceptInvitation(MyInvitations()[0])); }
+  runas (Mo) { Assert.Throws(() => Invitation.Mine()[0].Accept()); }
   Assert.Equal(0, HoldersInOrganizations(AppRole.Vault));
 }
 
@@ -229,10 +229,10 @@ void accepting_an_invitation_into_an_organisation_never_grants_a_role_the_app_gi
 [Test(RuledDesk)]
 void a_founders_invitation_gives_the_role_only_a_founder_hands_out() {
   Invitation? sent = null;
-  runas (Sam) { sent = Invite("mo@desk.test", AppRole.Billing); }
+  runas (Sam) { sent = Invitation.Invite("mo@desk.test", AppRole.Billing); }
   Workflow.Settle(sent!);
   // Mo is no founder; Sam, who invited, is.
-  runas (Mo) { AcceptInvitation(MyInvitations()[0]); }
+  runas (Mo) { Invitation.Mine()[0].Accept(); }
   Assert.Equal(1, Holders(AppRole.Billing));
 }
 
@@ -240,9 +240,9 @@ void a_founders_invitation_gives_the_role_only_a_founder_hands_out() {
 void an_invitation_from_a_manager_who_is_no_founder_does_not_give_that_role() {
   // Ari may invite, and may not hand out Billing: the invitation is sent, and gives nothing when it is accepted.
   Invitation? sent = null;
-  runas (Ari) { sent = Invite("mo@desk.test", AppRole.Billing); }
+  runas (Ari) { sent = Invitation.Invite("mo@desk.test", AppRole.Billing); }
   Workflow.Settle(sent!);
-  runas (Mo) { Assert.Throws(() => AcceptInvitation(MyInvitations()[0])); }
+  runas (Mo) { Assert.Throws(() => Invitation.Mine()[0].Accept()); }
   Assert.Equal(0, Holders(AppRole.Billing));
   runas (Sam) { Assert.Equal(InvitationStatus.Pending, Invitation.Single(i => i.Id == sent!.Id).Status); }
 }
@@ -250,17 +250,17 @@ void an_invitation_from_a_manager_who_is_no_founder_does_not_give_that_role() {
 [Test(RuledDesk)]
 void a_newcomer_invited_by_a_founder_is_given_the_role_only_a_founder_hands_out() {
   Invitation? sent = null;
-  runas (Sam) { sent = Invite("nina@desk.test", AppRole.Billing); }
+  runas (Sam) { sent = Invitation.Invite("nina@desk.test", AppRole.Billing); }
   Workflow.Settle(sent!);
-  Assert.Equal("", JoinByInvitation(InvitationLinkTokenFor("nina@desk.test"), "nina@desk.test", "Nina", "a-long-password-1"));
+  Assert.Equal("", Invitation.JoinByLink(InvitationLinkTokenFor("nina@desk.test"), "nina@desk.test", "Nina", "a-long-password-1"));
   Assert.Equal(1, Holders(AppRole.Billing));
 }
 
 [Test(RuledDesk)]
 void an_invitation_with_a_role_the_rules_do_not_name_is_accepted_into_it() {
   Invitation? sent = null;
-  runas (Sam) { sent = Invite("mo@desk.test", AppRole.Auditor); }
+  runas (Sam) { sent = Invitation.Invite("mo@desk.test", AppRole.Auditor); }
   Workflow.Settle(sent!);
-  runas (Mo) { AcceptInvitation(MyInvitations()[0]); }
+  runas (Mo) { Invitation.Mine()[0].Accept(); }
   Assert.Equal(1, Holders(AppRole.Auditor));
 }

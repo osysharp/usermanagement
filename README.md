@@ -16,7 +16,7 @@ The **user manager**: who is in the app, what each of them may do, and who chang
 use Osysharp.Identity@0;
 use Osysharp.UserAccounts@3;
 use Osysharp.Organizations@1;
-use Osysharp.Invitations@2;
+use Osysharp.Invitations@3;
 use Osysharp.UserManagement@1;
 ```
 

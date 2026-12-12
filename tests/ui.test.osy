@@ -116,7 +116,7 @@ void inviting_from_the_people_page_lists_the_invitation_as_waiting() {
 // own (Admin's /principals). The invite form stays; the waiting list does not.
 [Test(Office)]
 void the_people_manager_leaves_the_waiting_invitations_out_when_asked() {
-  runas (Sam) { Invite("nina@desk.test", AppRole.Agent); }
+  runas (Sam) { Invitation.Invite("nina@desk.test", AppRole.Agent); }
   UnitOfWork.Commit();
   Ui.SignInAs(Sam);
   Ui.Visit("/people/only");

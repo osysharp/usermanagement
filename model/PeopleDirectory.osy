@@ -150,7 +150,7 @@ public class PeopleDirectory {
                                       Expired = c.State == AccessChangeState.Expired, Refusal = c.Refusal ?? "" });
     }
     foreach (var i in Invitation.Where(x => x.AcceptedBy == p).Include(x => x.InvitedBy).ToList()) {
-      d.History.Add(new AccessChange.TrailEvent { Id = i.Id, At = i.AcceptedAt ?? i.CreatedAt, What = "Joined by an invitation to " + InvitedInto(i)
+      d.History.Add(new AccessChange.TrailEvent { Id = i.Id, At = i.AcceptedAt ?? i.CreatedAt, What = "Joined by an invitation to " + i.InvitedInto()
         + (i.Role != null && RoleLabel(i.Role.Value) != "" ? " as " + RoleLabel(i.Role.Value) : ""),
         By = i.InvitedBy.DisplayName, Reason = "" });
     }

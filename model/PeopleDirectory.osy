@@ -54,7 +54,7 @@ public class PeopleDirectory {
       var roles = "";
       foreach (var g in grants) {
         if (g.Member.Id != p.Id) { continue; }
-        var label = RoleLabel(g.Role);
+        var label = RoleChoice.LabelOf(g.Role);
         if (label == "") { continue; }
         roles = roles == "" ? label : roles + ", " + label;
       }
@@ -128,15 +128,15 @@ public class PeopleDirectory {
     }
     d.IsIntegration = p is Integration;
     foreach (var g in Osysharp.Identity.RoleGrant.Where(x => x.Member == p).ToList()) {
-      var label = RoleLabel(g.Role);
-      if (label != "") { d.Roles.Add(new HeldRole { Role = g.Role, Label = label, Removable = IsOfferedRole(g.Role, RoleScope.App) }); }
+      var label = RoleChoice.LabelOf(g.Role);
+      if (label != "") { d.Roles.Add(new HeldRole { Role = g.Role, Label = label, Removable = RoleChoice.IsOffered(g.Role, RoleScope.App) }); }
     }
     foreach (var r in Osysharp.Organizations.MembershipRole.Where(x => x.Membership.Member == p && x.Membership.IsActive).Include(x => x.Membership.Organization).ToList()) {
-      var label = RoleLabel(r.Role);
+      var label = RoleChoice.LabelOf(r.Role);
       d.Roles.Add(new HeldRole { Role = r.Role, Label = label != "" ? label : "Member",
                                  Organization = r.Membership.Organization.Name, OrganizationId = r.Membership.Organization.Id });
     }
-    foreach (var o in OfferedRoles(RoleScope.App)) {
+    foreach (var o in RoleChoice.Offered(RoleScope.App)) {
       if (o.Role == null) { continue; }
       var held = false;
       foreach (var h in d.Roles) { if (h.Organization == "" && h.Role != null && h.Role.Value == o.Role.Value) { held = true; } }
@@ -151,7 +151,7 @@ public class PeopleDirectory {
     }
     foreach (var i in Invitation.Where(x => x.AcceptedBy == p).Include(x => x.InvitedBy).ToList()) {
       d.History.Add(new AccessChange.TrailEvent { Id = i.Id, At = i.AcceptedAt ?? i.CreatedAt, What = "Joined by an invitation to " + i.InvitedInto()
-        + (i.Role != null && RoleLabel(i.Role.Value) != "" ? " as " + RoleLabel(i.Role.Value) : ""),
+        + (i.Role != null && RoleChoice.LabelOf(i.Role.Value) != "" ? " as " + RoleChoice.LabelOf(i.Role.Value) : ""),
         By = i.InvitedBy.DisplayName, Reason = "" });
     }
     d.History = d.History.OrderByDescending(e => e.At).ToList();

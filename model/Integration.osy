@@ -37,7 +37,7 @@ public entity Integration : Principal {
 
   security {
     // Seen as every account is — its name is on what it does.
-    allow read when IsAuthenticated || IsAuthenticator;
+    allow read when IsAuthenticated || RoleGrant.IsAuthenticator;
     // Made and changed by its access change's run alone (its actor, `AccessChanger`). Nobody edits it — a manager adds a new one
     // instead, and it cannot edit itself with its own key.
     deny update;
@@ -161,13 +161,13 @@ public entity Integration : Principal {
       var holds = false;
       foreach (var g in grants.Where(x => x.Member.Id == i.Id)) {
         holds = true;
-        var label = RoleLabel(g.Role);
+        var label = RoleChoice.LabelOf(g.Role);
         if (label != "") { roles.Add(label); }
       }
       // One held in an organisation is named with it — "Planner at Beta" — never as though it were held across the app.
       foreach (var h in held.Where(x => x.Membership.Member.Id == i.Id)) {
         holds = true;
-        var label = RoleLabel(h.Role);
+        var label = RoleChoice.LabelOf(h.Role);
         if (label != "") { roles.Add(label + " at " + h.Membership.Organization.Name); }
       }
       lines.Add(new IntegrationLine { Id = i.Id, Name = i.DisplayName, Owner = NameOf(i.Owner), OwnerActive = i.Owner.IsActive, Roles = string.Join(", ", roles),
@@ -199,20 +199,20 @@ public entity Integration : Principal {
       return "Say which role the integration holds in that organisation — or leave the organisation out to add it holding no role.";
     }
     if ((kind == AccessChangeKind.RoleGranted || kind == AccessChangeKind.OrganizationRoleGranted
-         || (kind == AccessChangeKind.IntegrationAdded && r != null)) && !IsOfferedRole(r!.Value)) {
+         || (kind == AccessChangeKind.IntegrationAdded && r != null)) && !RoleChoice.IsOffered(r!.Value)) {
       return "That role is not one this app hands out.";
     }
     // A role is given where the app says it may be held (`RoleChoice.HeldIn`): one held only inside an organisation is
     // never given across the app, and an app-wide one never inside an organisation. An integration's role is held where
     // its change says — in the organisation it names, else across the app.
     var heldInOrg = kind == AccessChangeKind.OrganizationRoleGranted || (kind == AccessChangeKind.IntegrationAdded && org != null);
-    if (kind == AccessChangeKind.RoleGranted && !IsOfferedRole(r!.Value, RoleScope.App)) {
+    if (kind == AccessChangeKind.RoleGranted && !RoleChoice.IsOffered(r!.Value, RoleScope.App)) {
       return "That role is held only inside an organisation — give it from the organisation's people.";
     }
-    if (kind == AccessChangeKind.IntegrationAdded && org == null && r != null && !IsOfferedRole(r!.Value, RoleScope.App)) {
+    if (kind == AccessChangeKind.IntegrationAdded && org == null && r != null && !RoleChoice.IsOffered(r!.Value, RoleScope.App)) {
       return "That role is held only inside an organisation — say which organisation the integration holds it in.";
     }
-    if (heldInOrg && !IsOfferedRole(r!.Value, RoleScope.Organization)) {
+    if (heldInOrg && !RoleChoice.IsOffered(r!.Value, RoleScope.Organization)) {
       return "That role is held across the app, not inside an organisation.";
     }
     if (kind == AccessChangeKind.IntegrationAdded || kind == AccessChangeKind.IntegrationReassigned) {
@@ -233,7 +233,7 @@ public entity Integration : Principal {
       // ⚠ A PERSON, not an integration that happens to hold the role: a program cannot be the app's last admin.
       var others = Osysharp.Identity.RoleGrant.Where(g => g.Member != person && g.Role == keep && g.Member.IsActive).Include(g => g.Member).ToList();
       if (losesIt && !others.Any(g => !(g.Member is Integration))) {
-        var name = RoleLabel(keep);
+        var name = RoleChoice.LabelOf(keep);
         return $"The app needs at least one active {(name != "" ? name : "holder of that role")} — give the role to somebody else first.";
       }
     }

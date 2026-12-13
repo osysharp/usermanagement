@@ -137,7 +137,7 @@ public entity AccessChange {
 
   /// A change in words — "Granted Admin", "Removed from Acme".
   public string Describe() {
-    var role = this.Role == null ? "" : RoleLabel(this.Role.Value);
+    var role = this.Role == null ? "" : RoleChoice.LabelOf(this.Role.Value);
     var org = this.Organization == null ? "" : this.Organization!.Name;
     if (this.Kind == AccessChangeKind.RoleGranted) { return "Granted " + role; }
     if (this.Kind == AccessChangeKind.RoleRevoked) { return "Revoked " + role; }
@@ -352,7 +352,7 @@ public entity AccessChange {
 
   /// The act a manager proves presence for (`PasskeyCeremony.StartPresence`/`ProvePresence`) before moving `person` to `newAddress`
   /// (`ChangeAddress`): bound to the person and the address, so a proof for one change approves no other.
-  public static string AddressChangeAct(Principal person, string newAddress) { return "address:" + person.Id + ":" + NormalisedEmail(newAddress); }
+  public static string AddressChangeAct(Principal person, string newAddress) { return "address:" + person.Id + ":" + AccountAddress.Normalised(newAddress); }
 
   /// Move `person`'s sign-in address to `newAddress`, giving `reason` (who asked, and how you knew it was them), with
   /// `presence` — the manager's presence proof for `AddressChangeAct(person, newAddress)` (`PeopleSetup.Presence`). Recorded
@@ -373,8 +373,8 @@ public entity AccessChange {
   public static AccessChange ChangeAddress(Principal person, string newAddress, string reason, string presence) {
     var me = Session.CurrentUser;
     if (me == null) { throw new NotAuthorized("Sign in to change an address."); }
-    var address = NormalisedEmail(newAddress);
-    if (!LooksLikeEmail(address)) { throw new ValidationException("That isn't an email address. Check it and type it again."); }
+    var address = AccountAddress.Normalised(newAddress);
+    if (!AccountAddress.LooksValid(address)) { throw new ValidationException("That isn't an email address. Check it and type it again."); }
     if (address == person.Email) { throw new ValidationException("That is already their address."); }
     var problem = Osysharp.UserManagement.Integration.AccessProblem(person, me!, AccessChangeKind.AddressChanged, null, null, reason);
     if (problem != "") { throw new ValidationException(problem); }

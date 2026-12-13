@@ -82,7 +82,7 @@ public component ApiKeyManager() {
     loaded = true;
   }
   action StartAdd() {
-    roles = OfferedRoles(RoleScope.App).Where(o => o.Role != null).ToList();
+    roles = RoleChoice.Offered(RoleScope.App).Where(o => o.Role != null).ToList();
     integrationName = ""; integrationRole = null; integrationNoRole = false; addProblem = ""; adding = true;
   }
   action StopAdd() { adding = false; }

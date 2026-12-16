@@ -58,6 +58,25 @@ public entity AccessChange {
     // else, in its own name — and reads only the changes it made.
     allow create when IssuesApiKeys where Kind == AccessChangeKind.ApiKeyIssued;
     allow read when IssuesApiKeys where By == user;
+    // An actor the app lets issue keys to its own code (`IssuesPlainApiKeys`, IssueAsActor) adds an integration — answered
+    // for by a person, as every integration is — issues keys ONLY to an integration it added itself, and revokes only a key
+    // it issued itself (a reporter's key rotated). Its code holds every key it is answered, so a key for anybody else —
+    // a person, a manager, another's integration — would let it act as them. What role its integration may hold is the
+    // app's to bound, with a deny of its own on this entity. An actor named only for sealed keys (`IssuesApiKeys`) does
+    // none of this. SECURITY-INVARIANT(api-keys-are-issued-and-revoked-by-people-managers-alone), on ApiKey.
+    allow create when IssuesPlainApiKeys where Kind == AccessChangeKind.ApiKeyIssued;
+    allow create when IssuesPlainApiKeys where Kind == AccessChangeKind.ApiKeyRevoked && Key != null && Key.IssuedBy == user;
+    allow create when IssuesPlainApiKeys where Kind == AccessChangeKind.IntegrationAdded && Organization == null;
+    allow read when IssuesPlainApiKeys where By == user;
+    // A deny, so it holds whatever else admits the actor — an app that names it for sealed keys as well (`IssuesApiKeys`)
+    // included: such an actor seals keys only for an integration it added, too. Only an APPLIED add counts: its run made
+    // the integration and wrote it in `Integration` (MakeIntegration). The actor may record the add itself, naming any
+    // integration there; a refused or unapplied add keeps what it named, and must admit nothing.
+    deny create when IssuesPlainApiKeys
+      where Kind == AccessChangeKind.ApiKeyIssued
+         && !AccessChange.Any(c => c.Kind == AccessChangeKind.IntegrationAdded && c.By == user
+                                   && c.State == AccessChangeState.Applied
+                                   && c.Integration != null && c.Integration.Id == Person.Id);
     deny create where By != user;
     // `Role != null` first: a change with no role is unknown to `Role == …`, and an unknown deny applies.
     deny create where Role != null && Role == role.Authenticator;

@@ -2,5 +2,6 @@ namespace Osysharp.UserManagement;
 
 /// Which of the app's own actors may issue API keys sealed for a host (`ApiKey.IssueSealedForAsActor`) — none, until the app
 /// says so for its own actor: `policy IssuesApiKeys => user == Actor.Of<ReviewKeys>();`. As the
-/// identity kit's `KeepsApiKeys` is granted to this kit's run, one actor at a time.
+/// identity kit's `KeepsApiKeys` is granted to this kit's run, one actor at a time. A key answered in plain to the actor's own
+/// code is a separate grant (`IssuesPlainApiKeys`): this one never gives it.
 [Extensible] virtual policy IssuesApiKeys => false;

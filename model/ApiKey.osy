@@ -16,7 +16,12 @@ using Osysharp.Identity;
 /// it is still in use. The key itself is never kept; its hash is on the holder's account while it is valid.
 ///
 /// SECURITY-INVARIANT(api-keys-are-issued-and-revoked-by-people-managers-alone): a key is put on an account, and taken
-/// off one, ONLY by the run of an `AccessChange` a people manager (`ManagesPeople`) recorded in their own name — never
+/// off one, ONLY by the run of an `AccessChange` a people manager (`ManagesPeople`) recorded in their own name — or the
+/// app's own actor it names `IssuesApiKeys` (sealed keys) or `IssuesPlainApiKeys` (a key answered to its code), which
+/// issues in its own name — and, for `IssuesPlainApiKeys`, issues keys (plain or sealed) ONLY to an integration it added
+/// itself (an `IntegrationAdded` change it recorded whose run applied it, so made that integration — a refused add keeps
+/// whatever integration it named, and admits nothing), never to a person or anybody else's integration, and revokes only
+/// keys it issued — never
 /// by the holder or anybody else, and never readable afterwards (only its hash is kept, and nobody reads it). A key
 /// acts as its holder and nobody else; a revoked key — and every key of a deactivated account — is refused from the
 /// next request on. Guarded by tests/api-keys.test.osy.
@@ -48,10 +53,12 @@ public entity ApiKey {
     allow read when ManagesPeople;
     // …and an actor the app lets issue keys (`IssuesApiKeys`) reads the ones it issued.
     allow read when IssuesApiKeys where IssuedBy == user;
+    allow read when IssuesPlainApiKeys where IssuedBy == user;
     // A manager issues a key — or an actor the app lets issue them — in their own name. Nobody edits or deletes one: its run
     // writes it.
     allow create when ManagesPeople;
     allow create when IssuesApiKeys;
+    allow create when IssuesPlainApiKeys;
     deny create where IssuedBy != user;
     // Nobody reads the pending hash but the run that moves it onto the account.
     deny read PendingHash when user != Actor.Of<AccessChanger>();
@@ -78,6 +85,27 @@ public entity ApiKey {
   public static Issued Issue(Principal person, string name, string reason = "", string tools = "", TimeSpan? expiresIn = null) {
     var me = Session.CurrentUser;
     if (me == null) { throw new NotAuthorized("Sign in to issue an API key."); }
+    return IssuePlain(person, me!, name, reason, tools, expiresIn);
+  }
+
+  /// `Issue`, run by the app's own actor it lets issue a key to its code (`IssuesPlainApiKeys`, never `IssuesApiKeys` alone) —
+  /// a key minted from server code (a reporter enrolling itself), recorded in the actor's name, and answered ONCE to that code,
+  /// which hands it on. `person` must be an integration this actor added (`Integration.Register`, run as it): a key for a
+  /// person, or for anybody else's integration, is refused (`AccessChange`'s rules), because the code holding it could act
+  /// as them. Traces: the key is remembered as issued (`Security.NewApiKey`), so a retained trace holds it masked.
+  /// Logs: the log sink masks the platform's key shape (`pk_…`) in every line. Only its hash and last four characters are
+  /// kept. Otherwise exactly `Issue`: the same access change, applied in the same commit, the same two key slots, the same
+  /// refusals. Nobody signed in as a person calls it. Committed.
+  [Authorize(IssuesPlainApiKeys)]
+  public static Issued IssueAsActor(Principal person, string name, string reason = "", string tools = "", TimeSpan? expiresIn = null) {
+    var me = Session.CurrentUser;
+    if (me == null) { throw new NotAuthorized("Only an actor the app lets issue keys runs this."); }
+    return IssuePlain(person, me!, name, reason, tools, expiresIn);
+  }
+
+  /// Both doors of a plain key — `Issue` (a people manager) and `IssueAsActor` (the app's own actor): minted, hashed, recorded
+  /// in `me`'s name and applied, or refused.
+  internal static Issued IssuePlain(Principal person, Principal me, string name, string reason, string tools, TimeSpan? expiresIn) {
     var shown = name.Trim();
     if (shown == "") { throw new ValidationException("Say what the key is for — it is how you will recognise it in the list."); }
     if (shown.Length > 100) { shown = shown.Substring(0, 100); }
@@ -94,7 +122,7 @@ public entity ApiKey {
     var sets = plain.Contains("~") ? plain.Substring(plain.IndexOf("~") + 1) : "";
     var secret = plain.Contains("~") ? plain.Substring(0, plain.IndexOf("~")) : plain;
     DateTime? ends = expiresIn == null ? null : DateTime.UtcNow.Add(expiresIn!.Value);
-    var made = new ApiKey { Holder = person, Name = shown, IssuedBy = me!, IssuedAt = DateTime.UtcNow, ExpiresAt = ends,
+    var made = new ApiKey { Holder = person, Name = shown, IssuedBy = me, IssuedAt = DateTime.UtcNow, ExpiresAt = ends,
                             Ending = "…" + secret.Substring(secret.Length - 4), Tools = sets, PendingHash = Security.HashApiKey(key) };
     var change = AccessChange.RecordKeyChange(person, AccessChangeKind.ApiKeyIssued, made, reason);
     // The run puts the hash on the account in the same commit — or refuses (a key this page never issued fills both slots),

@@ -1,0 +1,9 @@
+namespace Osysharp.UserManagement;
+
+/// Which of the app's own actors may issue an API key answered in plain to its own code (`ApiKey.IssueAsActor`), revoke the
+/// keys it issued, and add an integration (no organisation) to issue them to — and to nobody else: such an actor issues a
+/// key only to an integration it added itself, never to a person. None, until the app says so for its own actor:
+/// `policy IssuesPlainApiKeys => user == Actor.Of<ReporterKeys>();`. Apart from `IssuesApiKeys` (keys sealed for a host): an
+/// app that names an actor for sealed keys gives it none of this. The app bounds which role an integration the actor adds
+/// holds with a deny of its own on `AccessChange`.
+[Extensible] virtual policy IssuesPlainApiKeys => false;

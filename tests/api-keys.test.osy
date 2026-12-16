@@ -205,6 +205,108 @@ void the_apps_own_actor_issues_a_sealed_key_once_the_app_lets_it() {
   }
 }
 
+// THE ACTOR'S PLAIN KEY (PLATFORM-1345): `IssueAsActor` answers the key to the actor's own code (a reporter enrolling itself), in the
+// actor's name, once the app names that actor (`IssuesPlainApiKeys`), for an integration the actor added itself; the actor revokes a
+// key it issued, and never sees, so never revokes, anybody else's.
+[Test(Team)]
+void the_apps_own_actor_issues_a_key_to_its_code_and_revokes_only_its_own() {
+  var ada = Person("ada@desk.test");
+  ApiKey.Issued sams = new ApiKey.Issued();
+  ApiKey.Issued mine = new ApiKey.Issued();
+  runas (Sam) { sams = ApiKey.Issue(ada, "Sam's export"); }
+  runas (Actor.Of<ReporterKeys>()) {
+    var reporter = Integration.Register("Reporter", AppRole.Agent, ada, "a reporter enrols");
+    mine = ApiKey.IssueAsActor(reporter, "Problem reporting", "a reporter enrols");
+  }
+  Assert.StartsWith("pk_", mine.Key);
+  Assert.Contains("@integrations.invalid", Me(mine.Key));
+  Assert.DoesNotContain("ada@desk.test", Me(mine.Key));
+  runas (Actor.Of<ReporterKeys>()) {
+    // Sam's key is not the actor's to read, and so not to revoke.
+    Assert.Equal(0, ApiKey.Count(k => k.Id == sams.Id));
+    var k = ApiKey.Single(x => x.Id == mine.Id);
+    Assert.Equal("…" + mine.Key.Substring(mine.Key.Length - 4), k.Ending);
+    Assert.Equal("reporter-keys@desk.test", k.IssuedBy.Email);
+    k.Revoke("rotated");
+  }
+  Assert.Equal("HTTP 401", Me(mine.Key));
+  Assert.Contains("ada@desk.test", Me(sams.Key));
+  // An actor the app did not name may not, nor may a manager call the actor's door.
+  runas (Actor.Of<NightlyReport>()) { Assert.Denied(() => ApiKey.IssueAsActor(ada, "Not mine", "no")); }
+  runas (Sam) {
+    Assert.Denied(() => ApiKey.IssueAsActor(ada, "Not mine", "no"));
+    Assert.Equal(2, ApiKey.Count());
+    Assert.Equal(1, ApiKey.Count(k => k.RevokedAt != null));
+  }
+}
+
+// TO WHOM (PLATFORM-1345): the actor's code holds every plain key it is answered, so it is answered one ONLY for an integration the
+// actor added itself — never for a person (an agent or an admin, who could then be acted as), nor for an integration a manager added.
+[Test(Team)]
+void the_apps_own_actor_issues_a_plain_key_to_no_person_and_no_integration_it_did_not_add() {
+  var ada = Person("ada@desk.test");
+  var sam = Person("sam@desk.test");
+  var botId = Guid.Empty;
+  runas (Sam) { botId = Integration.Register("Sam's bot", AppRole.Agent, reason: "Sam's export").Id; }
+  runas (Actor.Of<ReporterKeys>()) {
+    var samsBot = Integration.Single(i => i.Id == botId);
+    Assert.Denied(() => ApiKey.IssueAsActor(ada, "Ada's key", "no"));
+    Assert.Denied(() => ApiKey.IssueAsActor(sam, "An admin's key", "no"));
+    Assert.Denied(() => ApiKey.IssueAsActor(samsBot, "Sam's bot's key", "no"));
+  }
+  runas (Sam) {
+    Assert.Equal(0, ApiKey.Count());
+    Assert.Equal(0, AccessChange.Count(c => c.Kind == AccessChangeKind.ApiKeyIssued));
+  }
+}
+
+// A FORGED ADD (PLATFORM-1345, Security send-back): the actor's code may record an `IntegrationAdded` change itself, naming
+// any integration in it. Its run refuses one that breaks a rule and leaves the named integration on the refused row — so only
+// an APPLIED add (whose run made the integration and wrote it there) admits a key. Else the actor would hold a key for Sam's
+// Admin bot.
+[Test(Team)]
+void the_apps_own_actor_issues_no_key_for_an_integration_its_refused_add_named() {
+  var ada = Person("ada@desk.test");
+  var botId = Guid.Empty;
+  runas (Sam) { botId = Integration.Register("Sam's bot", AppRole.Admin, reason: "Sam's export").Id; }
+  runas (Actor.Of<ReporterKeys>()) {
+    var samsBot = Integration.Single(i => i.Id == botId);
+    var forged = new AccessChange { Person = ada, By = Actor.Of<ReporterKeys>(), Kind = AccessChangeKind.IntegrationAdded,
+                                    Role = AppRole.Integration, IntegrationName = "Forged", Integration = samsBot, Reason = "no" };
+    UnitOfWork.Commit();
+    Assert.Equal(AccessChangeState.Refused, AccessChange.Single(c => c.Id == forged.Id).State);
+    Assert.Denied(() => ApiKey.IssueAsActor(samsBot, "Sam's bot's key", "no"));
+  }
+  runas (Sam) {
+    Assert.Equal(0, ApiKey.Count());
+    Assert.Equal(0, AccessChange.Count(c => c.Kind == AccessChangeKind.ApiKeyIssued));
+  }
+}
+
+// OPT-IN (PLATFORM-1345): an actor the app names only for keys sealed for a host (`IssuesApiKeys`) gains none of the plain-key
+// grant — it is answered no plain key, adds no integration, and revokes nothing, not even a key it issued.
+[Test(Team)]
+void an_actor_named_only_for_sealed_keys_issues_no_plain_key_and_adds_no_integration() {
+  var ada = Person("ada@desk.test");
+  runas (Actor.Of<ReviewKeys>()) {
+    Assert.Denied(() => ApiKey.IssueAsActor(ada, "Plain key", "no"));
+    Assert.Denied(() => Integration.Register("Admin bot", AppRole.Admin, ada, "no"));
+  }
+  ApiKey.Issued mine = new ApiKey.Issued();
+  runas (Actor.Of<ReporterKeys>()) {
+    var reporter = Integration.Register("Reporter", AppRole.Agent, ada, "a reporter");
+    mine = ApiKey.IssueAsActor(reporter, "Reporter", "a reporter");
+  }
+  runas (Actor.Of<ReviewKeys>()) {
+    Assert.Equal(0, ApiKey.Count(k => k.Id == mine.Id));
+  }
+  runas (Sam) {
+    Assert.Equal(1, ApiKey.Count());
+    Assert.Equal(0, Integration.Count(i => i.DisplayName == "Admin bot"));
+  }
+  Assert.Contains("@integrations.invalid", Me(mine.Key));
+}
+
 // A KEY THAT ENDS (PLATFORM-765): `ApiKey.Issue(…, expiresIn:)` issues a key that works until then — and the list keeps when.
 [Test(Team)]
 void a_key_issued_to_expire_works_until_then_and_says_when() {

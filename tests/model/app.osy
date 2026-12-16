@@ -188,3 +188,12 @@ public class ReviewKeys {
   public static User Principal => new User { Email = "review-keys@desk.test", DisplayName = "Review keys" };
 }
 policy IssuesApiKeys => user == Actor.Of<ReviewKeys>();
+
+// ── PLATFORM-1345: a key answered in plain to the actor's own code (tests/api-keys.test.osy) ─────────────────────────────
+
+/// The app's own reporter robot, which issues a key from server code and hands it on — the one actor the app lets do so.
+[Actor]
+public class ReporterKeys {
+  public static User Principal => new User { Email = "reporter-keys@desk.test", DisplayName = "Reporter keys" };
+}
+policy IssuesPlainApiKeys => user == Actor.Of<ReporterKeys>();

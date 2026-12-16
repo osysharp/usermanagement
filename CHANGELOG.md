@@ -1,5 +1,17 @@
 # Osysharp.UserManagement — changes
 
+## 1.6.0
+- `ApiKey.IssueAsActor(person, name, reason?, tools?, expiresIn?)`: `ApiKey.Issue` run by the app's own actor that the new
+  policy `IssuesPlainApiKeys` names, recorded in the actor's name. The key is answered once to the calling code; a retained
+  trace holds it masked and the log sink masks its shape, and only its hash and last four characters are kept, as with `Issue`.
+- That actor may also revoke a key it issued itself (`key.Revoke(…)`) and add an integration with no organisation
+  (`Integration.Register(…)`), answered for by a person as every integration is. It issues keys ONLY to an integration it
+  added itself (an add its run applied; one refused admits nothing, whatever it named): a key for a person, or for anybody
+  else's integration, is refused, sealed or plain, because the code that holds it could act as them. The app bounds which role such an integration holds, with a deny of its own on `AccessChange`.
+- Opt-in: `IssuesPlainApiKeys` is false until the app names its actor. An actor named only by `IssuesApiKeys` (keys sealed
+  for a host) gains nothing: `Issue`, `IssueSealedForAsActor` and every rule a people manager meets are unchanged. Nothing
+  migrates.
+
 ## 1.0.0
 - Code is grouped where a reader looks for it: every change to somebody's access is made through `AccessChange`
   (`AccessChange.GrantRole(…)`, `AccessChange.Deactivate(…)`, `AccessChange.Record(…)`, `AccessChange.Trail(…)`, a change's

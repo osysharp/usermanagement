@@ -16,7 +16,8 @@ internal component RoleOfferRow(RoleOffer offer, Action onAdd, Action onRemove) 
         if (offer.Description != "") { Text(offer.Description, fontSize: FontSize.Caption, color: Colors.MetaText, wordBreak: WordBreak.BreakWord); }
       }
       if (offer.Held) { DangerButton("Remove", onRemove, "Remove " + offer.Label); }
-      else { Button("Add", onPress: onAdd, size: Size.Sm, announceAs: "Add " + offer.Label); }
+      // Never narrowed: a long description would squeeze the button until its word ran out of it.
+      else { Button("Add", onPress: onAdd, size: Size.Sm, announceAs: "Add " + offer.Label, shrink: 0); }
     }
   }
 }

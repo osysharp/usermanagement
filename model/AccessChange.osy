@@ -124,7 +124,25 @@ public entity AccessChange {
     return "";
   }
 
-  /// Put an issued key's hash on its holder's account (as the run's actor, `AccessChanger`), in the first free slot.
+  /// Whether this change reads or writes its person's key slots: a key issued, a key revoked, or an account switched off,
+  /// which takes every key off.
+  internal bool TouchesKeySlots() {
+    return this.Kind == AccessChangeKind.ApiKeyIssued || this.Kind == AccessChangeKind.ApiKeyRevoked || this.Kind == AccessChangeKind.Deactivated;
+  }
+
+  /// Wait `change`'s turn at its person's key slots, and hold it until this run commits. One statement that changes nothing:
+  /// the database locks the account's row for it, so runs over one person's keys queue there and nobody retries — each reads
+  /// what the one before it committed. Runs over different people never wait on each other. False when no row was found to
+  /// hold (the app's own rules keep the run from it): there is then no turn, and the change must not be made.
+  /// As `Apply`: the run's actor writes, and the app's own rules are asked about the manager who made the change.
+  [JudgedFor(change.MadeBy)]
+  internal static bool TakeKeySlotsTurn(AccessChange change) {
+    var holder = change.Person.Id;
+    return Principal.Where(p => p.Id == holder).Update(p => { p.ApiKeyUsedAt = p.ApiKeyUsedAt; }) > 0;
+  }
+
+  /// Put an issued key's hash on its holder's account (as the run's actor, `AccessChanger`), in the first free slot. Only
+  /// after `TakeKeySlotsTurn` and `ApiKeyProblem`, so the slot it finds free is still free when it is written.
   internal void ApplyKeyIssued() {
     var k = this.Key!;
     var p = this.Person;
@@ -448,6 +466,14 @@ workflow AccessChangeFlow {
         goto Expired;
       }
       var problem = Integration.AccessProblem(c.Person, c.By, c.Kind, c.Role, c.Organization, c.Reason);
+      // SECURITY-INVARIANT(api-key-slots-are-taken-one-change-at-a-time): a change that touches a person's key slots takes
+      // its turn at them BEFORE it reads one, and keeps it until it commits. Failure mode: two keys issued at the same moment
+      // both read slot 1 empty and both take it, so the first is dead though it was handed out; or a second revoke of one key
+      // empties the slot a newer key has just been given. Guarded by Platform.Tests `ApiKeyIssueRaceTests`.
+      if (problem == "" && c.TouchesKeySlots()) {
+        try { if (!AccessChange.TakeKeySlotsTurn(c)) { problem = AccessChange.AppRuleRefusal("the account's keys may not be changed."); } }
+        catch (Exception e) when (e.Type == "SecurityException") { problem = AccessChange.AppRuleRefusal(e.Message); }
+      }
       // A key change is checked against the account itself — its key slots, whether it may sign in — which only the
       // run (its actor) can read.
       if (problem == "" && (c.Kind == AccessChangeKind.ApiKeyIssued || c.Kind == AccessChangeKind.ApiKeyRevoked)) {

@@ -1,5 +1,10 @@
 # Osysharp.UserManagement — changes
 
+## Next
+- Two API keys issued at the same moment for one account no longer land in one slot, where the first was dead although it was
+  handed out: each takes its own slot, and one there is no slot for is refused with "This account already holds two keys".
+  A second revoke of a key already revoked no longer empties the slot a newer key was just given. No call changes; nothing migrates.
+
 ## 1.6.0
 - `ApiKey.IssueAsActor(person, name, reason?, tools?, expiresIn?)`: `ApiKey.Issue` run by the app's own actor that the new
   policy `IssuesPlainApiKeys` names, recorded in the actor's name. The key is answered once to the calling code; a retained
